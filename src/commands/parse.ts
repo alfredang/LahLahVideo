@@ -24,7 +24,7 @@ export type Command =
   | { kind: "scale"; dir: 1 | -1 }
   | { kind: "undo" }
   | { kind: "redo" }
-  | { kind: "export"; preset?: "tiktok" | "shorts" | "youtube"; quality?: "720p" | "1080p" | "4k"; now?: boolean }
+  | { kind: "export"; preset?: "tiktok" | "shorts" | "youtube" | "reels"; quality?: "720p" | "1080p" | "4k"; now?: boolean }
   | { kind: "save" }
   | { kind: "open" }
   | { kind: "fade"; which: "in" | "out" | "both"; duration?: number }
@@ -135,6 +135,15 @@ function timeAfter(s: string, words: string[]): number | undefined {
 
 const TRANSITION_WORDS: [RegExp, TransitionType][] = [
   [/cross\s*-?\s*fade|crossfade|dissolve|fade (between|transition)/, "crossfade"],
+  [/(slide|push) (to the )?right/, "slideright"],
+  [/(slide|push) up/, "slideup"],
+  [/(slide|push) down/, "slidedown"],
+  [/wipe (to the )?right/, "wiperight"],
+  [/wipe up/, "wipeup"],
+  [/wipe down/, "wipedown"],
+  [/circle close|closing circle|iris (out|close)/, "circleclose"],
+  [/circle|iris/, "circleopen"],
+  [/flash|(dip|fade) to white/, "flash"],
   [/\bslide\b|\bpush\b/, "slide"],
   [/\bzoom (transition|between)|zoom transition|\bzoom\b/, "zoom"],
   [/\bwipe\b/, "wipe"],
@@ -240,8 +249,8 @@ export function parseCommand(raw: string): ParseResult {
   if (/^(export|render|publish|download)\b/.test(s)) {
     const quality = /\b4 ?k\b|2160/.test(s) ? "4k" : /\b720 ?p?\b/.test(s) ? "720p" : /\b1080 ?p?\b/.test(s) ? "1080p" : undefined;
     const now = /\b(now|right away|immediately|straight away)\b/i.test(original);
-    const preset = /tik ?tok|reels?|instagram/.test(s) ? "tiktok" : /shorts?/.test(s) ? "shorts" : /you ?tube|landscape|16 ?: ?9|wide/.test(s) ? "youtube" : undefined;
-    return ok({ kind: "export", preset, quality, ...(now ? { now: true } : {}) }, `Export${preset ? ` for ${preset === "youtube" ? "YouTube" : preset === "shorts" ? "YouTube Shorts" : "TikTok"}` : ""}`);
+    const preset = /reels?|instagram/.test(s) ? "reels" : /tik ?tok/.test(s) ? "tiktok" : /shorts?/.test(s) ? "shorts" : /you ?tube|landscape|16 ?: ?9|wide/.test(s) ? "youtube" : undefined;
+    return ok({ kind: "export", preset, quality, ...(now ? { now: true } : {}) }, `Export${preset ? ` for ${preset === "youtube" ? "YouTube" : preset === "shorts" ? "YouTube Shorts" : preset === "reels" ? "Instagram Reels" : "TikTok"}` : ""}`);
   }
 
   // ----- playback and navigation -----
@@ -335,7 +344,7 @@ export function parseCommand(raw: string): ParseResult {
   if (/^(import|add|open) (a |some )?(video|clip|photo|image|picture|media|file)s?$|^import$/.test(s)) return ok({ kind: "import" }, "Import media");
 
   // ----- transitions -----
-  if (/transition|crossfade|cross fade|dissolve|\bwipe\b|\bslide\b|dip to black|fade to black|fade through black/.test(s) && !/^fade (in|out)/.test(s)) {
+  if (/transition|crossfade|cross fade|dissolve|\bwipe\b|\bslide\b|dip to (black|white)|fade to (black|white)|fade through black/.test(s) && !/^fade (in|out)/.test(s)) {
     for (const [re, type] of TRANSITION_WORDS) {
       if (re.test(s)) {
         const d = timeAfter(s, ["for", "of", "lasting"]);

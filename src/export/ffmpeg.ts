@@ -43,6 +43,15 @@ export const XFADE: Record<Exclude<TransitionType, "cut">, string> = {
   zoom: "zoomin",
   wipe: "wipeleft",
   dip: "fadeblack",
+  slideright: "slideright",
+  slideup: "slideup",
+  slidedown: "slidedown",
+  wiperight: "wiperight",
+  wipeup: "wipeup",
+  wipedown: "wipedown",
+  circleopen: "circleopen",
+  circleclose: "circleclose",
+  flash: "fadewhite",
 };
 
 const n = (v: number) => {
@@ -70,7 +79,10 @@ export function kfExpr(kfs: Keyframe[] | undefined, prop: "x" | "y" | "scale" | 
   return `if(lt(${tv},${n(pts[0].t)}),${n(v(pts[0]))},${expr})`;
 }
 
-export function adjustFilters(a: Adjust): string[] {
+/** Blur at full strength, as a Gaussian sigma in reference-canvas pixels (the preview uses the same number). */
+export const BLUR_PX = 40;
+
+export function adjustFilters(a: Adjust, k = 1): string[] {
   const f: string[] = [];
   if (a.brightness !== 0 || a.contrast !== 1 || a.saturation !== 1) {
     f.push(`eq=brightness=${n(a.brightness * 0.5)}:contrast=${n(a.contrast)}:saturation=${n(a.saturation)}`);
@@ -79,6 +91,11 @@ export function adjustFilters(a: Adjust): string[] {
     // Lower kelvin reads warmer; 6500K is neutral.
     f.push(`colortemperature=temperature=${Math.round(6500 - a.temperature * 3000)}`);
   }
+  if (a.hue) f.push(`hue=h=${n(a.hue)}`);
+  if (a.invert) f.push("negate");
+  if (a.sharpen) f.push(`unsharp=5:5:${n(a.sharpen * 2)}:5:5:0`);
+  if (a.blur) f.push(`gblur=sigma=${n(Math.max(0.1, a.blur * BLUR_PX * k))}`);
+  if (a.grain) f.push(`noise=alls=${Math.round(a.grain * 40)}:allf=t`);
   if (a.vignette > 0) f.push(`vignette=angle=${n(0.25 + (1 - a.vignette) * 0.6)}`);
   return f;
 }
@@ -152,7 +169,7 @@ export function buildFfmpegArgs({ project: p, opts, rasters, pathOf, audioOnly, 
         parts.push(`scale=w='max(2,trunc(iw*${rel}/2)*2)':h=-2:eval=frame`);
       }
     }
-    parts.push(...adjustFilters(c.adjust));
+    parts.push(...adjustFilters(c.adjust, k));
     if (c.transform.flipH) parts.push("hflip");
     if (c.transform.flipV) parts.push("vflip");
     parts.push("format=yuva420p");
@@ -273,7 +290,8 @@ export function buildFfmpegArgs({ project: p, opts, rasters, pathOf, audioOnly, 
   const other: string[] = [];
   let ai = 0;
   for (const c of p.clips) {
-    if (c.muted || c.volume <= 0 || mutedTrack(c)) continue;
+    const volume = c.volume * (p.tracks.find((t) => t.id === c.trackId)?.volume ?? 1);
+    if (c.muted || volume <= 0 || mutedTrack(c)) continue;
     const m = media(c);
     if (!m) continue;
     const track = p.tracks.find((t) => t.id === c.trackId);
@@ -284,7 +302,7 @@ export function buildFfmpegArgs({ project: p, opts, rasters, pathOf, audioOnly, 
     if (idx === undefined) idx = addInput(c);
     const chain = ["asetpts=PTS-STARTPTS", ...(m.kind === "video" || m.kind === "audio" ? atempoChain(c.speed) : [])];
     chain.push("aresample=48000", "aformat=channel_layouts=stereo");
-    if (Math.abs(c.volume - 1) > 1e-3) chain.push(`volume=${n(c.volume)}`);
+    if (Math.abs(volume - 1) > 1e-3) chain.push(`volume=${n(volume)}`);
     if (c.fadeIn > 0) chain.push(`afade=t=in:st=0:d=${n(c.fadeIn)}`);
     if (c.fadeOut > 0) chain.push(`afade=t=out:st=${n(Math.max(0, c.duration - c.fadeOut))}:d=${n(c.fadeOut)}`);
     chain.push(`atrim=duration=${n(c.duration)}`);
@@ -374,6 +392,7 @@ export interface ExportPreset {
 export const EXPORT_PRESETS: ExportPreset[] = [
   { id: "tiktok", label: "TikTok", aspect: "9:16", height: 1080, fps: 30, hint: "1080 x 1920, 30 fps" },
   { id: "shorts", label: "YouTube Shorts", aspect: "9:16", height: 1080, fps: 30, hint: "1080 x 1920, 30 fps" },
+  { id: "reels", label: "Instagram Reels", aspect: "9:16", height: 1080, fps: 30, hint: "1080 x 1920, 30 fps" },
   { id: "youtube", label: "YouTube 16:9", aspect: "16:9", height: 1080, fps: 30, hint: "1920 x 1080, 30 fps" },
 ];
 

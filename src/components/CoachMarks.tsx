@@ -2,9 +2,9 @@ import { useLayoutEffect, useState } from "react";
 
 const KEY = "lahlah.coachDone";
 const STEPS = [
-  { target: '[data-coach="import"], [data-coach="media"]', title: "Start here", text: "Import your clips, or open Claude's lahlah-edit.json under From Claude / Higgsfield." },
+  { target: '.empty-drop, [data-coach="import"], [data-coach="media"]', title: "Start here", text: "Drag a video in from your computer, or click to choose one." },
   { target: '[data-coach="timeline"]', title: "Edit on the timeline", text: "Drag clips to reorder, drag an edge to trim, press S to split at the playhead." },
-  { target: ".export-btn", title: "Finished?", text: "Export an MP4 for TikTok or YouTube. Or press Cmd/Ctrl+K and type “export for TikTok”." },
+  { target: ".export-btn", title: "Finished?", text: "Download an MP4, or share it to YouTube, TikTok or Instagram." },
 ];
 
 /** Three first-run bubbles instead of a help panel. Shown once; ?coach=1 shows them again. */

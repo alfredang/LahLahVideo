@@ -4,6 +4,15 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/png" href="/icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // Set the theme before first paint so a dark window never flashes white (see src/lib/theme.ts).
+      (function () {
+        var p = "light";
+        try { p = localStorage.getItem("lahlah.theme") || "light"; } catch (e) {}
+        var dark = p === "dark" || (p === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.dataset.theme = dark ? "dark" : "light";
+      })();
+    </script>
     <title>LahLah Video</title>
   </head>
   <body>

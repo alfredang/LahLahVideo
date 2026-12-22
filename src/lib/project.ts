@@ -7,6 +7,7 @@ import {
   DEFAULT_ADJUST,
   DEFAULT_TRANSFORM,
   Keyframe,
+  Marker,
   MediaItem,
   Project,
   TextStyle,
@@ -338,6 +339,12 @@ export function trackAccepts(track: TrackType, clip: Clip["type"]): boolean {
   }
 }
 
+/** The canvas shape closest to a picture's own shape. */
+export function nearestAspect(w: number, h: number): AspectId {
+  const off = (id: AspectId) => Math.abs(Math.log(w / h / (ASPECTS[id].w / ASPECTS[id].h)));
+  return (Object.keys(ASPECTS) as AspectId[]).reduce((best, id) => (off(id) < off(best) ? id : best));
+}
+
 export function setAspect(p: Project, aspect: AspectId): Project {
   return touch({ ...p, aspect });
 }
@@ -354,6 +361,135 @@ export function addTrack(p: Project, type: TrackType): Project {
   const tracks = [...p.tracks];
   tracks.splice(idx, 0, track);
   return touch({ ...p, tracks });
+}
+
+// ---------- markers, locks, clipboard, gaps and sound (the everyday tools of a full editor) ----------
+
+export const MARKER_COLORS = ["#3b82f6", "#10b981", "#f59e0b", "#ef4444", "#8b5cf6"];
+
+export const markersOf = (p: Project): Marker[] => [...(p.markers ?? [])].sort((a, b) => a.t - b.t);
+
+/** Add a marker at t, or remove the one already there. */
+export function toggleMarker(p: Project, t: number): Project {
+  const near = (p.markers ?? []).find((m) => Math.abs(m.t - t) < 0.05);
+  if (near) return removeMarker(p, near.id);
+  const markers = [...(p.markers ?? []), { id: uid("mk"), t: round3(Math.max(0, t)), color: MARKER_COLORS[0] }];
+  return { ...p, markers, updatedAt: Date.now() };
+}
+
+export function updateMarker(p: Project, id: string, patch: Partial<Omit<Marker, "id">>): Project {
+  return { ...p, markers: (p.markers ?? []).map((m) => (m.id === id ? { ...m, ...patch } : m)), updatedAt: Date.now() };
+}
+
+export function removeMarker(p: Project, id: string): Project {
+  return { ...p, markers: (p.markers ?? []).filter((m) => m.id !== id), updatedAt: Date.now() };
+}
+
+/** Next (dir 1) or previous (dir -1) place worth jumping to: markers and clip edges. */
+export function jumpPoint(p: Project, t: number, dir: 1 | -1): number | undefined {
+  const pts = [0, ...(p.markers ?? []).map((m) => m.t), ...p.clips.flatMap((c) => [c.start, clipEnd(c)])];
+  const side = pts.filter((x) => (dir > 0 ? x > t + 0.02 : x < t - 0.02));
+  if (!side.length) return undefined;
+  return dir > 0 ? Math.min(...side) : Math.max(...side);
+}
+
+export const isLocked = (p: Project, c: Clip) => !!trackOf(p, c)?.locked;
+
+const overlaps = (p: Project, trackId: string, start: number, end: number) => p.clips.some((c) => c.trackId === trackId && c.start < end - 1e-3 && clipEnd(c) > start + 1e-3);
+
+/** First unlocked track of a type with room for start..end; adds a track when all are busy. */
+function trackWithRoom(p: Project, type: TrackType, start: number, end: number, skip?: (t: Track) => boolean): { project: Project; trackId: string } {
+  const free = p.tracks.find((t) => t.type === type && !t.locked && !skip?.(t) && !overlaps(p, t.id, start, end));
+  if (free) return { project: p, trackId: free.id };
+  const project = addTrack(p, type);
+  return { project, trackId: project.tracks.find((t) => !p.tracks.includes(t))!.id };
+}
+
+/** Put a copied clip back at t, on its own track when there is room. */
+export function pasteClip(p: Project, copied: Clip, t: number): { project: Project; clip?: Clip } {
+  if (copied.mediaId && !p.media.some((m) => m.id === copied.mediaId)) return { project: p };
+  const home = p.tracks.find((x) => x.id === copied.trackId);
+  const clip: Clip = { ...structuredClone(copied), id: uid("clip"), start: round3(Math.max(0, t)) };
+  if (home?.type === "main" && !home.locked) {
+    const q = { ...p, clips: [...p.clips, { ...clip, start: totalMain(p) + 0.001 }] };
+    return { project: moveClip(q, clip.id, t), clip };
+  }
+  const type: TrackType = home && home.type !== "main" ? home.type : copied.type === "audio" ? "audio" : copied.type === "text" ? "text" : "overlay";
+  if (home && home.type === type && !home.locked && !overlaps(p, home.id, clip.start, clipEnd(clip))) clip.trackId = home.id;
+  else {
+    const r = trackWithRoom(p, type, clip.start, clipEnd(clip));
+    p = r.project;
+    clip.trackId = r.trackId;
+  }
+  return { project: touch({ ...p, clips: [...p.clips, clip] }), clip };
+}
+
+/** Paste only the look of a copied clip: colour, effects, position, fades, volume (and text style). */
+export function pasteAttributes(p: Project, id: string, from: Clip): Project {
+  return updateClip(p, id, (c) => {
+    const patch: Partial<Clip> = { volume: from.volume, fadeIn: Math.min(from.fadeIn, c.duration / 2), fadeOut: Math.min(from.fadeOut, c.duration / 2) };
+    if (c.type !== "audio" && from.type !== "audio") {
+      patch.adjust = structuredClone(from.adjust);
+      patch.transform = structuredClone(from.transform);
+    }
+    if (c.text && from.text) patch.text = { ...from.text, content: c.text.content };
+    return patch;
+  });
+}
+
+/** Move a video clip's sound to its own audio clip, so the two can be cut separately. */
+export function detachAudio(p: Project, id: string): { project: Project; clip?: Clip } {
+  const c = p.clips.find((x) => x.id === id);
+  const m = c && mediaOf(p, c);
+  if (!c || c.type !== "video" || !m || m.hasAudio === false || c.muted) return { project: p };
+  const r = trackWithRoom(p, "audio", c.start, clipEnd(c), (t) => /music/i.test(t.name));
+  const clip: Clip = {
+    ...baseClip(r.trackId, c.start, c.duration),
+    type: "audio",
+    mediaId: c.mediaId,
+    inPoint: c.inPoint,
+    speed: c.speed,
+    volume: c.volume,
+    fadeIn: c.fadeIn,
+    fadeOut: c.fadeOut,
+    audioRole: "sfx",
+    label: c.label ?? m.name,
+  };
+  const clips = r.project.clips.map((x) => (x.id === id ? { ...x, muted: true } : x));
+  return { project: touch({ ...r.project, clips: [...clips, clip] }), clip };
+}
+
+/** Close every gap on a free track (the main track never has any). */
+export function removeGaps(p: Project, trackId: string): Project {
+  let end = 0;
+  const at = new Map<string, number>();
+  for (const c of clipsOnTrack(p, trackId)) {
+    const start = Math.min(c.start, end);
+    at.set(c.id, round3(start));
+    end = Math.max(end, start + c.duration);
+  }
+  return touch({ ...p, clips: p.clips.map((c) => (at.has(c.id) ? { ...c, start: at.get(c.id)! } : c)) });
+}
+
+export type LayoutId = "center" | "fill" | "tl" | "tr" | "bl" | "br";
+
+/** Ready-made picture positions: fit, fill the canvas, or picture-in-picture in a corner. */
+export function layoutTransform(p: Project, c: Clip, layout: LayoutId): Partial<Clip["transform"]> {
+  if (layout === "center") return { x: 0, y: 0, scale: 1 };
+  const { w: W, h: H } = canvasSize(p);
+  const m = mediaOf(p, c);
+  const cr = c.transform.crop;
+  const a = ((m?.width || W) * (1 - cr.l - cr.r)) / ((m?.height || H) * (1 - cr.t - cr.b));
+  const canvas = W / H;
+  if (layout === "fill") return { x: 0, y: 0, scale: round3(Math.max(a / canvas, canvas / a)) };
+  const scale = 0.36;
+  // Size of the clip as a fraction of the canvas, then a small, equal margin on both sides.
+  const fw = scale * Math.min(1, a / canvas);
+  const fh = scale * Math.min(1, canvas / a);
+  const margin = 0.04 * Math.min(W, H);
+  const x = 0.5 - fw / 2 - margin / W;
+  const y = 0.5 - fh / 2 - margin / H;
+  return { scale, x: round3(layout.endsWith("l") ? -x : x), y: round3(layout.startsWith("t") ? -y : y) };
 }
 
 // ---------- keyframes, fades and transitions shared by preview and export ----------

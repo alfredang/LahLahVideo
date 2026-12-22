@@ -6,13 +6,22 @@ import { VOICE_GROUPS } from "../commands/cheatsheet";
 
 const KEYS: [string, string][] = [
   ["Space", "Play / pause"],
+  ["V", "Select tool"],
+  ["B", "Razor tool: click a clip to cut it"],
   ["S", "Split at the playhead"],
+  ["Q / W", "Trim everything left / right of the playhead"],
+  ["M", "Add or remove a marker"],
+  ["N", "Snapping on / off"],
+  ["L", "Loop on / off"],
   ["Delete", "Delete clip"],
   ["Shift + Delete", "Ripple delete (close the gap)"],
   [`${modKey} + D`, "Duplicate clip"],
+  [`${modKey} + C / V`, "Copy / paste a clip"],
+  [`${modKey} + Shift + V`, "Paste only the look (colour, position, effects)"],
   [`${modKey} + Z`, "Undo"],
   [`${modKey} + Shift + Z`, "Redo"],
   ["← / →", "Step one frame (Shift: one second)"],
+  ["↑ / ↓", "Previous / next cut or marker"],
   ["Home / End", "Jump to start / end"],
   ["+ / −", "Zoom the timeline"],
   ["R", "Record voice-over"],
@@ -46,7 +55,7 @@ export function HelpDialog() {
         <section>
           <h3>Talk to LahLah Video</h3>
           <p className="hint">
-            Press <kbd>{modKey} K</kbd> (or the mic button at the top), then type or dictate. {isMac ? (
+            Press <kbd>{modKey} K</kbd> (or Command above the timeline), then type or dictate. {isMac ? (
               <>
                 On Mac, <b>LahLah Voice</b> types straight into the box. Turn on “LahLah Video commands” in LahLah Voice and just say <i>“Video, split here”</i> from anywhere.
               </>

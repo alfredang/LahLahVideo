@@ -18,6 +18,17 @@ import {
   updateClip,
   uid,
   moveClip,
+  detachAudio,
+  isLocked,
+  jumpPoint,
+  pasteAttributes,
+  pasteClip,
+  toggleMarker,
+  trimClip,
+  trackAccepts,
+  trackOf,
+  setAspect,
+  nearestAspect,
 } from "./lib/project";
 import {
   baseName,
@@ -253,6 +264,8 @@ export function newProjectAction(p?: Project) {
 
 export function splitHere(at?: number) {
   const t = at ?? clock.get().t;
+  const hit = selected() ?? targetClip();
+  if (hit && t > hit.start && t < clipEnd(hit) && blockedByLock(hit)) return;
   const r = splitAt(project(), t, ui().selectedId);
   if (r.project === project()) {
     toast("Move the playhead over a clip to split it", "info");
@@ -264,14 +277,14 @@ export function splitHere(at?: number) {
 
 export function deleteSelected(ripple = false) {
   const c = targetClip();
-  if (!c) return;
+  if (!c || blockedByLock(c)) return;
   apply((p) => removeClips(p, [c.id], ripple));
   select(null);
 }
 
 export function duplicateSelected() {
   const c = targetClip();
-  if (!c) return;
+  if (!c || blockedByLock(c)) return;
   const r = duplicateClip(project(), c.id);
   apply(() => r.project);
   if (r.clip) select(r.clip.id);
@@ -289,6 +302,94 @@ export function selectRelative(which: "next" | "prev" | "first" | "last") {
   else i = Math.max(0, i - 1);
   select(main[i].id);
   seek(main[i].start + 0.001);
+}
+
+/** True (with a message) when the clip sits on a locked track. */
+export function blockedByLock(c: Clip): boolean {
+  const p = project();
+  if (!isLocked(p, c)) return false;
+  toast(`"${p.tracks.find((t) => t.id === c.trackId)?.name}" is locked. Click its padlock to edit it.`, "info");
+  return true;
+}
+
+/** Razor tool: cut one clip exactly where it was clicked. */
+export function razorAt(id: string, t: number) {
+  const c = project().clips.find((x) => x.id === id);
+  if (!c || blockedByLock(c)) return;
+  const r = splitClip(project(), id, t);
+  if (r.rightId) apply(() => r.project);
+}
+
+/** Throw away everything left (or right) of the playhead in the target clip. */
+export function trimToPlayhead(side: "left" | "right") {
+  const c = targetClip();
+  const t = clock.get().t;
+  if (!c || t <= c.start + 0.05 || t >= clipEnd(c) - 0.05) {
+    toast("Move the playhead over the clip you want to trim", "info");
+    return;
+  }
+  if (blockedByLock(c)) return;
+  apply((p) => (side === "left" ? trimClip(p, c.id, "start", t - c.start) : trimClip(p, c.id, "end", t - clipEnd(c))));
+  // The main track closes the gap, so the new first frame sits at the clip's start.
+  if (side === "left") seek(project().clips.find((x) => x.id === c.id)?.start ?? t);
+}
+
+let copied: Clip | null = null;
+export const hasCopied = () => copied !== null;
+
+export function copySelected() {
+  const c = targetClip();
+  if (!c) return;
+  copied = structuredClone(c);
+  toast("Copied. Paste puts it at the playhead.", "ok");
+}
+
+export function pasteCopied() {
+  if (!copied) {
+    toast("Copy a clip first", "info");
+    return;
+  }
+  const r = pasteClip(project(), copied, clock.get().t);
+  if (!r.clip) {
+    toast("That clip's file is no longer in this project", "error");
+    return;
+  }
+  apply(() => r.project);
+  select(r.clip.id);
+}
+
+export function pasteLook() {
+  const c = targetClip();
+  if (!copied || !c) {
+    toast("Copy the clip whose look you want, then select the clip to change", "info");
+    return;
+  }
+  if (blockedByLock(c)) return;
+  const from = copied;
+  apply((p) => pasteAttributes(p, c.id, from));
+  toast("Pasted the look", "ok");
+}
+
+export function separateAudio() {
+  const c = targetClip();
+  if (!c || blockedByLock(c)) return;
+  const r = detachAudio(project(), c.id);
+  if (!r.clip) {
+    toast("Select a video clip that has sound", "info");
+    return;
+  }
+  apply(() => r.project);
+  select(r.clip.id);
+  toast("The sound is now its own clip", "ok");
+}
+
+export function markHere() {
+  apply((p) => toggleMarker(p, clock.get().t));
+}
+
+export function jump(dir: 1 | -1) {
+  const t = jumpPoint(project(), clock.get().t, dir);
+  if (t !== undefined) seek(t);
 }
 
 // ---------------- captions ----------------
@@ -337,6 +438,7 @@ export async function freezeFrame(seconds = 2) {
     toast("Park the playhead over a video clip on the main track, then try Freeze again", "info");
     return;
   }
+  if (blockedByLock(c)) return;
   const srcT = c.inPoint + (t - c.start) * c.speed;
   let frame: MediaItem | null = null;
   if (isDesktop && m.path) {
@@ -361,6 +463,57 @@ export async function freezeFrame(seconds = 2) {
   toast(`Froze the frame for ${seconds} seconds`, "ok");
 }
 
+/** Put a media item at time t. On the main track it slots in between the clips there. */
+export function placeAt(mediaId: string, t: number, trackId?: string) {
+  const p = project();
+  const m = p.media.find((x) => x.id === mediaId);
+  if (!m) return;
+  const wanted = p.tracks.find((x) => x.id === trackId);
+  const ok = wanted && !wanted.locked && trackAccepts(wanted.type, m.kind);
+  const r = addMediaToTimeline(p, m, { trackId: ok ? wanted.id : undefined, at: t });
+  const onMain = trackOf(r.project, r.clip)?.type === "main";
+  apply(() => (onMain ? moveClip(r.project, r.clip.id, t) : r.project));
+  select(r.clip.id);
+}
+
+const underPointer = (x: number, y: number, sel: string) => document.elementFromPoint(x, y)?.closest(sel) as HTMLElement | null;
+
+/** What dropping files at this point of the window will do. */
+export function dropInfo(x: number, y: number): { target: "media" | "timeline" | "end"; message: string } {
+  if (underPointer(x, y, ".left")) return { target: "media", message: "Drop to add to your media" };
+  if (underPointer(x, y, ".tl-lane[data-track]") && project().clips.length) return { target: "timeline", message: "Drop to place it here on the timeline" };
+  return { target: "end", message: project().clips.length ? "Drop to add to the end of your video" : "Drop to start editing" };
+}
+
+/** Files dropped on the window go where they were let go: media panel, a spot on a track, or the end. */
+export function placeDropped(items: MediaItem[], x: number, y: number) {
+  if (!items.length) return;
+  const { target } = dropInfo(x, y);
+  if (target === "media") return;
+  const p = project();
+  if (!p.clips.length) {
+    // A brand-new project takes the shape of its first video, so nothing has to be set up first.
+    const first = items.find((m) => m.kind === "video" && m.width && m.height);
+    if (first && p.name === "Untitled video" && p.media.length === items.length) {
+      const aspect = nearestAspect(first.width!, first.height!);
+      if (aspect !== p.aspect) {
+        apply((q) => setAspect(q, aspect));
+        toast(`Canvas set to ${aspect} to match ${first.name}`, "info", 5000);
+      }
+    }
+  }
+  if (target === "timeline") {
+    const lane = underPointer(x, y, ".tl-lane[data-track]")!;
+    let t = Math.max(0, (x - lane.getBoundingClientRect().left) / ui().zoom);
+    for (const m of items) {
+      placeAt(m.id, t, lane.dataset.track);
+      t = clipEnd(selected() ?? { start: t, duration: 0 } as Clip) + 0.001;
+    }
+    return;
+  }
+  items.forEach((m) => addToTimeline(m.id));
+}
+
 /** CapCut habit: the round + on a media card adds it at the playhead. */
 export function addAtPlayhead(mediaId: string) {
   const p = project();
@@ -383,6 +536,7 @@ export async function reverseClip() {
     toast("Select a video clip to reverse", "info");
     return;
   }
+  if (blockedByLock(c)) return;
   if (!isDesktop || !m.path) {
     toast("Reverse needs the desktop app", "info");
     return;

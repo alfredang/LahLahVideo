@@ -2,7 +2,110 @@ import { useEffect, useState } from "react";
 import { setUI } from "../lib/store";
 import { isDesktop, openExternal } from "../lib/platform";
 import { toast } from "../lib/toast";
-import { Btn, Modal } from "./ui";
+import { setTheme, useTheme } from "../lib/theme";
+import { useYoutube, youtube } from "../lib/youtube";
+import { THEMES } from "./Header";
+import { Btn, Icon, Modal } from "./ui";
+
+function Appearance() {
+  const theme = useTheme();
+  return (
+    <section className="settings-section">
+      <h3>Appearance</h3>
+      <div className="theme-cards" role="radiogroup" aria-label="Theme">
+        {THEMES.map((t) => (
+          <button type="button" role="radio" aria-checked={theme === t.id} key={t.id} className={theme === t.id ? "on" : ""} onClick={() => setTheme(t.id)}>
+            <span className={`theme-swatch ${t.id}`} />
+            <span className="with-icon">
+              <Icon name={t.icon} size={15} /> {t.label}
+            </span>
+          </button>
+        ))}
+      </div>
+    </section>
+  );
+}
+
+function YoutubeSettings() {
+  const [s, set] = useYoutube();
+  const [id, setId] = useState("");
+  const [secret, setSecret] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async (fn: () => Promise<typeof s>, ok: string) => {
+    setBusy(true);
+    setError("");
+    try {
+      const next = await fn();
+      if (next) set(next);
+      toast(ok, "ok");
+    } catch (e) {
+      setError(String((e as Error)?.message ?? e));
+    }
+    setBusy(false);
+  };
+  return (
+    <section className="settings-section">
+      <h3>YouTube</h3>
+      {!isDesktop ? (
+        <div className="empty-hint">Uploading to YouTube works in the desktop app.</div>
+      ) : s?.connected ? (
+        <div className="row">
+          <span className="with-icon">
+            <Icon name="check" size={16} /> Connected. Finished videos can go straight to your channel.
+          </span>
+          <Btn label="Disconnect" kind="danger" disabled={busy} onClick={() => run(youtube.disconnect, "YouTube disconnected")} />
+        </div>
+      ) : (
+        <>
+          <p className="hint">Upload finished videos straight to your channel. Google asks each app owner for their own key, so this takes a few minutes, once:</p>
+          <ol className="setup-steps">
+            <li>
+              In{" "}
+              <button type="button" className="linkish" onClick={() => openExternal("https://console.cloud.google.com/apis/library/youtube.googleapis.com")}>
+                Google Cloud
+              </button>
+              , make a project and enable <b>YouTube Data API v3</b>.
+            </li>
+            <li>Set up the consent screen and add your own Google account as a test user.</li>
+            <li>
+              Under{" "}
+              <button type="button" className="linkish" onClick={() => openExternal("https://console.cloud.google.com/apis/credentials")}>
+                Credentials
+              </button>
+              , create an <b>OAuth client ID</b> of type <b>Desktop app</b>, and paste its two values here.
+            </li>
+          </ol>
+          <div className="api-grid">
+            <label className="field-label" htmlFor="yt-id">
+              Client ID
+            </label>
+            <input id="yt-id" className="text-field" value={id} placeholder={s?.clientId || "…apps.googleusercontent.com"} onChange={(e) => setId(e.target.value)} />
+            <label className="field-label" htmlFor="yt-secret">
+              Client secret
+            </label>
+            <input id="yt-secret" className="text-field" type="password" value={secret} placeholder={s?.configured ? "Saved" : ""} onChange={(e) => setSecret(e.target.value)} />
+          </div>
+          <div className="row">
+            <Btn
+              kind="primary"
+              label={busy ? "Waiting for your browser…" : "Connect YouTube"}
+              disabled={busy || (!s?.configured && !(id.trim() && secret.trim()))}
+              onClick={() =>
+                run(async () => {
+                  if (id.trim() && secret.trim()) await youtube.configure(id.trim(), secret.trim());
+                  return youtube.connect();
+                }, "YouTube connected")
+              }
+            />
+          </div>
+          <p className="hint">Your browser opens for the sign-in. The key and sign-in stay on this computer, in a file only you can read.</p>
+        </>
+      )}
+      {error && <pre className="error-box">{error}</pre>}
+    </section>
+  );
+}
 
 interface ApiInfo {
   enabled: boolean;
@@ -32,10 +135,12 @@ export function SettingsDialog() {
   };
   return (
     <Modal title="Settings" onClose={() => setUI({ settingsOpen: false })} wide>
+      <Appearance />
+      <YoutubeSettings />
       <section className="settings-section">
         <h3>API</h3>
         <p className="hint">
-          Let Claude (through the LahLah Video MCP server), LahLah Voice or your own scripts drive this window. It listens on this computer only (127.0.0.1); nothing on your network or the internet can reach it, and every call needs the key below.
+          Let the AI panel, Claude (through the LahLah Video MCP server), LahLah Voice or your own scripts drive this window. It listens on this computer only (127.0.0.1); nothing on your network or the internet can reach it, and every call needs the key below.
         </p>
         {!isDesktop ? (
           <div className="empty-hint">The API runs in the desktop app.</div>

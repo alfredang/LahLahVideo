@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { LeftPanel } from "./components/LeftPanel";
 import { Preview } from "./components/Preview";
 import { Inspector } from "./components/Inspector";
+import { AgentPanel } from "./components/AgentPanel";
 import { Timeline } from "./components/Timeline";
+import { Mixer } from "./components/Mixer";
 import { CommandBar } from "./components/CommandBar";
 import { ExportDialog } from "./components/ExportDialog";
 import { HelpDialog } from "./components/HelpDialog";
@@ -13,7 +15,7 @@ import { startControlListener } from "./control/handler";
 import { clock, redo, replaceProject, seek, setUI, store, togglePlay, undo, useStore } from "./lib/store";
 import { useToasts } from "./lib/toast";
 import { clamp, totalDuration } from "./lib/project";
-import { deleteSelected, duplicateSelected, importFiles, importPaths, openDialog, openFromText, openPath, saveProject, splitHere, importSrtText } from "./actions";
+import { copySelected, deleteSelected, dropInfo, duplicateSelected, importFiles, importPaths, jump, markHere, pasteCopied, pasteLook, placeDropped, trimToPlayhead, openDialog, openFromText, openPath, saveProject, splitHere, importSrtText } from "./actions";
 import { buildDemoProject } from "./lib/demo";
 import { autosaveLocal, loadAutosave, serialise } from "./lib/projectio";
 import { isDesktop, readText, setWindowTitle } from "./lib/platform";
@@ -23,6 +25,7 @@ import { installNativeMenu } from "./lib/menu";
 import { parseDeepLink } from "./lib/deeplink";
 import { toast } from "./lib/toast";
 import { startThumbWatcher } from "./lib/thumbs";
+import { Icon } from "./components/ui";
 
 /** lahlahvideo://command?text=...  or  lahlahvideo://open?file=... */
 export function handleDeepLink(url: string) {
@@ -64,6 +67,7 @@ function useKeyboard() {
         return;
       }
       if (e.key === "Escape") {
+        if (ui.exportOpen) return; // the export dialog looks after its own closing
         if (ui.fullscreen) setUI({ fullscreen: false });
         else if (ui.commandOpen || ui.helpOpen || ui.settingsOpen) setUI({ commandOpen: false, helpOpen: false, settingsOpen: false });
         else setUI({ selectedId: null });
@@ -91,6 +95,15 @@ function useKeyboard() {
       } else if (mod && k === "d") {
         e.preventDefault();
         duplicateSelected();
+      } else if (mod && k === "c") {
+        // Leave ordinary copying alone when text on the page is selected.
+        if (window.getSelection()?.toString()) return;
+        e.preventDefault();
+        copySelected();
+      } else if (mod && k === "v") {
+        e.preventDefault();
+        if (e.shiftKey) pasteLook();
+        else pasteCopied();
       } else if (mod) {
         return;
       } else if (e.key === " ") {
@@ -98,6 +111,23 @@ function useKeyboard() {
         togglePlay();
       } else if (k === "s") {
         splitHere();
+      } else if (k === "v") {
+        setUI({ tool: "select" });
+      } else if (k === "b") {
+        setUI({ tool: ui.tool === "razor" ? "select" : "razor" });
+      } else if (k === "m") {
+        markHere();
+      } else if (k === "n") {
+        setUI({ snapping: !ui.snapping });
+      } else if (k === "l") {
+        setUI({ loop: !ui.loop });
+      } else if (k === "q") {
+        trimToPlayhead("left");
+      } else if (k === "w") {
+        trimToPlayhead("right");
+      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        jump(e.key === "ArrowUp" ? -1 : 1);
       } else if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         deleteSelected(e.shiftKey);
@@ -118,24 +148,26 @@ function useKeyboard() {
 }
 
 function useFileDrop() {
-  const [over, setOver] = useState(false);
+  const [over, setOver] = useState<string | null>(null);
   useEffect(() => {
     if (isDesktop) {
       let un: (() => void) | undefined;
       import("@tauri-apps/api/webview").then(async ({ getCurrentWebview }) => {
         un = await getCurrentWebview().onDragDropEvent(async (ev) => {
           const pl = ev.payload;
-          if (pl.type === "enter" || pl.type === "over") setOver(true);
-          else if (pl.type === "leave") setOver(false);
+          // The desktop shell reports physical pixels.
+          const at = pl.type === "leave" ? null : { x: pl.position.x / window.devicePixelRatio, y: pl.position.y / window.devicePixelRatio };
+          if (pl.type === "enter" || pl.type === "over") setOver(dropInfo(at!.x, at!.y).message);
+          else if (pl.type === "leave") setOver(null);
           else if (pl.type === "drop") {
-            setOver(false);
+            setOver(null);
             const media: string[] = [];
             for (const path of pl.paths) {
               if (/\.(lahlah|json)$/i.test(path)) await openPath(path);
               else if (/\.srt$/i.test(path)) importSrtText(await readText(path));
               else media.push(path);
             }
-            if (media.length) await importPaths(media, { toTimeline: store.get().project.clips.length === 0 });
+            if (media.length) placeDropped(await importPaths(media), at!.x, at!.y);
           }
         });
       });
@@ -144,17 +176,18 @@ function useFileDrop() {
     const onOver = (e: DragEvent) => {
       if (e.dataTransfer?.types.includes("Files")) {
         e.preventDefault();
-        setOver(true);
+        setOver(dropInfo(e.clientX, e.clientY).message);
       }
     };
     const onLeave = (e: DragEvent) => {
-      if (!e.relatedTarget) setOver(false);
+      if (!e.relatedTarget) setOver(null);
     };
     const onDrop = (e: DragEvent) => {
       if (!e.dataTransfer?.files.length) return;
       e.preventDefault();
-      setOver(false);
-      void importFiles([...e.dataTransfer.files], { toTimeline: store.get().project.clips.length === 0 });
+      setOver(null);
+      const { clientX: x, clientY: y } = e;
+      void importFiles([...e.dataTransfer.files]).then((items) => placeDropped(items, x, y));
     };
     window.addEventListener("dragover", onOver);
     window.addEventListener("dragleave", onLeave);
@@ -166,6 +199,35 @@ function useFileDrop() {
     };
   }, []);
   return over;
+}
+
+/** Drag the line between the player and the timeline. The height is remembered on this computer. */
+function Splitter() {
+  const ref = useRef<HTMLDivElement>(null);
+  const KEY = "lahlah.timelineHeight";
+  const apply = (px: number) => {
+    const max = Math.max(200, window.innerHeight - 340);
+    const h = Math.round(clamp(px, 180, max));
+    ref.current?.parentElement?.style.setProperty("--timeline-h", `${h}px`);
+    return h;
+  };
+  useEffect(() => {
+    const saved = Number(localStorage.getItem(KEY));
+    if (saved) apply(saved);
+  }, []);
+  const start = (e: React.PointerEvent) => {
+    e.preventDefault();
+    let h = 0;
+    const move = (ev: PointerEvent) => (h = apply(window.innerHeight - ev.clientY - 8));
+    const up = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      if (h) localStorage.setItem(KEY, String(h));
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return <div className="splitter" ref={ref} role="separator" aria-orientation="horizontal" title="Drag to resize the timeline. Double-click to reset." onPointerDown={start} onDoubleClick={() => (localStorage.removeItem(KEY), ref.current?.parentElement?.style.removeProperty("--timeline-h"))} />;
 }
 
 let started = false;
@@ -254,15 +316,32 @@ export default function App() {
   return (
     <div className="app">
       <Header />
-      <div className={`workspace ${ui.compact ? "compact" : ""}`}>
-        <LeftPanel />
-        <Preview />
-        <Inspector />
+      <div className="body">
+        {ui.aiOpen ? (
+          <AgentPanel />
+        ) : (
+          <button type="button" className="ai-rail" onClick={() => setUI({ aiOpen: true })} title="Open the AI assistant: create or edit a video by chatting">
+            <Icon name="spark" size={18} />
+            <span>AI assistant</span>
+          </button>
+        )}
+        <div className="editor">
+          <div className="workspace">
+            {ui.leftOpen && <LeftPanel />}
+            <Preview />
+            {!ui.compact && (ui.mixerOpen ? <Mixer /> : <Inspector />)}
+          </div>
+          <Splitter />
+          <Timeline />
+        </div>
       </div>
-      <Timeline />
       {over && (
         <div className="drop-overlay">
-          <div>Drop to import videos, photos, music, SRT or a lahlah-edit.json</div>
+          <div>
+            <Icon name="import" size={26} />
+            <b>{over}</b>
+            <span>Videos, photos, music, captions (SRT) and LahLah projects</span>
+          </div>
         </div>
       )}
       {ui.commandOpen && <CommandBar />}

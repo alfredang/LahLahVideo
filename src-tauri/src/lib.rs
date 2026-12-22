@@ -1,8 +1,11 @@
 // LahLah Video desktop shell. The editor is the React app in ../src; this file wires up the
 // plugins it needs (files, dialogs, the bundled FFmpeg sidecar, web downloads, opening links and
-// folders, lahlahvideo:// deep links) and the local control API in control.rs.
+// folders, lahlahvideo:// deep links), the local control API in control.rs and the AI panel's
+// Claude Code / Codex launcher in agent.rs, and direct YouTube uploads in youtube.rs.
 
+mod agent;
 mod control;
+mod youtube;
 
 use tauri::Manager;
 
@@ -32,7 +35,18 @@ pub fn run() {
             control::control_reply,
             control::api_info,
             control::api_set_enabled,
-            control::api_regenerate_key
+            control::api_regenerate_key,
+            agent::agent_detect,
+            agent::agent_send,
+            agent::agent_login,
+            agent::agent_stop,
+            agent::voice_toggle,
+            youtube::youtube_status,
+            youtube::youtube_configure,
+            youtube::youtube_connect,
+            youtube::youtube_disconnect,
+            youtube::youtube_upload,
+            youtube::youtube_cancel
         ])
         .setup(|app| {
             // macOS registers the scheme from Info.plist; Windows and Linux register at runtime.
@@ -43,6 +57,9 @@ pub fn run() {
             }
             let handle = control::start(app.handle());
             app.manage(handle);
+            app.manage(agent::AgentState::default());
+            app.manage(youtube::YoutubeState::default());
+            agent::watch_voice(app.handle());
             Ok(())
         })
         .build(tauri::generate_context!())
@@ -52,6 +69,9 @@ pub fn run() {
         if let tauri::RunEvent::Exit = event {
             if let Some(ctl) = handle.try_state::<control::ControlHandle>() {
                 ctl.shutdown();
+            }
+            if let Some(agents) = handle.try_state::<agent::AgentState>() {
+                agent::shutdown(&agents);
             }
         }
     });

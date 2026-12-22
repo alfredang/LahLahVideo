@@ -15,7 +15,7 @@ import {
   updateClip,
   clipsOnTrack,
 } from "../lib/project";
-import { addMusic, deleteSelected, duplicateSelected, importDialog, openDialog, saveProject, select, selectRelative, splitHere, targetClip } from "../actions";
+import { addMusic, blockedByLock, deleteSelected, duplicateSelected, importDialog, openDialog, saveProject, select, selectRelative, splitHere, targetClip } from "../actions";
 import { toggleVoiceOver } from "../lib/recorder";
 import { toast } from "../lib/toast";
 
@@ -33,6 +33,7 @@ export function runText(text: string): { ok: boolean; message: string } {
 function needClip(): ReturnType<typeof targetClip> {
   const c = targetClip();
   if (!c) toast("Add a clip to the timeline first", "info");
+  if (c && blockedByLock(c)) return null;
   return c;
 }
 
@@ -189,7 +190,7 @@ export function execute(cmd: Command): string | undefined {
       return;
     case "export": {
       if (cmd.preset === "youtube" && project().aspect !== "16:9") apply((p) => setAspect(p, "16:9"));
-      if ((cmd.preset === "tiktok" || cmd.preset === "shorts") && project().aspect !== "9:16") apply((p) => setAspect(p, "9:16"));
+      if ((cmd.preset === "tiktok" || cmd.preset === "shorts" || cmd.preset === "reels") && project().aspect !== "9:16") apply((p) => setAspect(p, "9:16"));
       setUI({ exportOpen: true, exportPreset: cmd.preset, exportQuality: cmd.quality, exportNow: !!cmd.now });
       return;
     }

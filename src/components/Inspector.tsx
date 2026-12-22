@@ -4,10 +4,16 @@ import { toggleVoiceOver } from "../lib/recorder";
 import { ASPECTS, AspectId, Clip, Project, TRANSITIONS, TransitionType } from "../lib/types";
 import {
   clamp,
+  clipsOnTrack,
   interpolateKeyframes,
+  isLocked,
+  LayoutId,
+  layoutTransform,
+  mainTrack,
   LOOKS,
   setAspect,
   setSpeed,
+  setTransition,
   TEXT_PRESETS,
   TEXT_PRESET_LABELS,
   trackOf,
@@ -15,9 +21,21 @@ import {
   upsertKeyframe,
   VisualState,
 } from "../lib/project";
-import { Btn, Modal, Seg, Slider } from "./ui";
+import { blockedByLock } from "../actions";
+import { Btn, Icon, Modal, Section, Seg, Slider } from "./ui";
 
 type Tab = InspectorTab;
+
+const TAB_ICON: Record<Tab, string> = { text: "text", video: "film", audio: "volume", speed: "speed", animation: "animate", adjust: "sliders", transition: "transition" };
+
+const LAYOUTS: { id: LayoutId; label: string; tip: string }[] = [
+  { id: "center", label: "Fit", tip: "Whole picture, centred" },
+  { id: "fill", label: "Fill", tip: "Fill the canvas; the edges may be cut off" },
+  { id: "tl", label: "Top left", tip: "Picture-in-picture, top left" },
+  { id: "tr", label: "Top right", tip: "Picture-in-picture, top right" },
+  { id: "bl", label: "Bottom left", tip: "Picture-in-picture, bottom left" },
+  { id: "br", label: "Bottom right", tip: "Picture-in-picture, bottom right" },
+];
 
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const secs = (v: number) => `${v.toFixed(1)}s`;
@@ -35,20 +53,25 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
   const isMedia = c.type === "video" || c.type === "image";
   const hasSound = c.type === "audio" || (c.type === "video" && p.media.find((m) => m.id === c.mediaId)?.hasAudio !== false);
   const isMain = trackOf(p, c)?.type === "main";
+  const afterCut = isMain && clipsOnTrack(p, mainTrack(p).id)[0]?.id !== c.id;
+  const locked = isLocked(p, c);
   const tabs: { id: Tab; label: string }[] = [
     ...(c.type === "text" ? [{ id: "text" as Tab, label: "Text" }] : []),
     ...(isVisual ? [{ id: "video" as Tab, label: c.type === "video" || c.type === "image" ? "Video" : "Basic" }] : []),
     ...(hasSound ? [{ id: "audio" as Tab, label: "Audio" }] : []),
     ...(c.type === "video" || c.type === "audio" ? [{ id: "speed" as Tab, label: "Speed" }] : []),
-    { id: "animation", label: "Animation" },
-    ...(isMedia ? [{ id: "adjust" as Tab, label: "Adjust" }] : []),
+    { id: "animation", label: "Animate" },
+    ...(isMedia ? [{ id: "adjust" as Tab, label: "Colour" }] : []),
+    ...(afterCut ? [{ id: "transition" as Tab, label: "Transition" }] : []),
   ];
   const request = useStore((s) => s.ui.inspectorTab);
   const section = useStore((s) => s.ui.inspectorSection);
   const [tab, setTab] = useState<Tab>(request && tabs.some((x) => x.id === request) ? request : tabs[0].id);
+  const [cropAsked, setCropAsked] = useState(0);
   useEffect(() => {
+    if (request && section === "crop") setCropAsked((n) => n + 1);
     if (request && tabs.some((x) => x.id === request)) setTab(request);
-    if (request) setUI({ inspectorTab: undefined });
+    if (request) setUI({ inspectorTab: undefined, inspectorSection: undefined });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [request]);
   // Follow the playhead only while paused; during playback the panel would re-render every frame.
@@ -80,29 +103,50 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
       </div>
       <div className="insp-tabs">
         {tabs.map((x) => (
-          <button type="button" key={x.id} className={tab === x.id ? "on" : ""} onClick={() => setTab(x.id)}>
-            {x.label}
+          <button type="button" key={x.id} className={tab === x.id ? "on" : ""} title={x.label} onClick={() => setTab(x.id)}>
+            <Icon name={TAB_ICON[x.id]} size={17} />
+            <span>{x.label}</span>
           </button>
         ))}
       </div>
-      <div className="insp-body">
+      {locked && (
+        <div className="lock-note">
+          <Icon name="lock" size={15} /> {trackOf(p, c)?.name} is locked
+          <Btn label="Unlock" onClick={() => apply((q) => ({ ...q, tracks: q.tracks.map((x) => (x.id === c.trackId ? { ...x, locked: false } : x)) }))} />
+        </div>
+      )}
+      <fieldset className="insp-body" disabled={locked}>
         {tab === "text" && c.text && <TextEditor c={c} upd={upd} />}
 
         {tab === "video" && (
           <>
-            <Slider label="Left / right" value={vs.x} min={-1} max={1} onChange={(v) => setVis("x", v)} format={pct} reset={0} keyframe={kfToggle("x")} tip="Or drag the clip on the preview" />
-            <Slider label="Up / down" value={vs.y} min={-1} max={1} onChange={(v) => setVis("y", v)} format={pct} reset={0} keyframe={kfToggle("y")} />
-            <Slider label="Size" value={vs.scale} min={0.1} max={4} onChange={(v) => setVis("scale", v)} format={pct} reset={1} keyframe={kfToggle("scale")} />
-            <Slider label="Rotate" value={c.transform.rotation} min={-180} max={180} step={1} onChange={(v) => upd((x) => ({ transform: { ...x.transform, rotation: v } }), "rot")} format={(v) => `${Math.round(v)}°`} reset={0} />
-            <Slider label="Opacity" value={vs.opacity} min={0} max={1} onChange={(v) => setVis("opacity", v)} format={pct} reset={1} keyframe={kfToggle("opacity")} />
-            <div className="row">
-              <Btn label="Flip ↔" tip="Mirror left to right" active={c.transform.flipH} onClick={() => upd((x) => ({ transform: { ...x.transform, flipH: !x.transform.flipH } }), "flipH")} />
-              <Btn label="Flip ↕" tip="Flip upside down" active={c.transform.flipV} onClick={() => upd((x) => ({ transform: { ...x.transform, flipV: !x.transform.flipV } }), "flipV")} />
-              <Btn label="Reset" tip="Back to centred, full size" onClick={() => apply((q) => updateClip(q, c.id, (x) => ({ keyframes: [], transform: { ...x.transform, x: 0, y: 0, scale: 1, rotation: 0, opacity: 1, flipH: false, flipV: false, crop: { l: 0, t: 0, r: 0, b: 0 } } })))} />
-            </div>
+            <Section
+              title="Transform"
+              onReset={() => apply((q) => updateClip(q, c.id, (x) => ({ keyframes: (x.keyframes ?? []).map(({ t: at, opacity }) => ({ t: at, opacity })).filter((k) => k.opacity !== undefined), transform: { ...x.transform, x: 0, y: 0, scale: 1, rotation: 0, flipH: false, flipV: false } })))}
+            >
+              <Slider label="Size" value={vs.scale} min={0.1} max={4} onChange={(v) => setVis("scale", v)} format={pct} reset={1} keyframe={kfToggle("scale")} />
+              <Slider label="Left / right" value={vs.x} min={-1} max={1} onChange={(v) => setVis("x", v)} format={pct} reset={0} keyframe={kfToggle("x")} tip="Or drag the clip in the player" />
+              <Slider label="Up / down" value={vs.y} min={-1} max={1} onChange={(v) => setVis("y", v)} format={pct} reset={0} keyframe={kfToggle("y")} />
+              <Slider label="Rotate" value={c.transform.rotation} min={-180} max={180} step={1} onChange={(v) => upd((x) => ({ transform: { ...x.transform, rotation: v } }), "rot")} format={(v) => `${Math.round(v)}°`} reset={0} />
+              <div className="row">
+                <Btn label="Flip ↔" tip="Mirror left to right" active={c.transform.flipH} onClick={() => upd((x) => ({ transform: { ...x.transform, flipH: !x.transform.flipH } }), "flipH")} />
+                <Btn label="Flip ↕" tip="Flip upside down" active={c.transform.flipV} onClick={() => upd((x) => ({ transform: { ...x.transform, flipV: !x.transform.flipV } }), "flipV")} />
+              </div>
+            </Section>
             {isMedia && (
-              <details className="crop" open={section === "crop" || undefined}>
-                <summary>Crop</summary>
+              <Section title="Layout">
+                <div className="layouts">
+                  {LAYOUTS.map((l) => (
+                    <button type="button" key={l.id} title={l.tip} onClick={() => apply((q) => updateClip(q, c.id, (x) => ({ keyframes: (x.keyframes ?? []).map(({ t: at, opacity }) => ({ t: at, opacity })).filter((k) => k.opacity !== undefined), transform: { ...x.transform, ...layoutTransform(q, x, l.id) } })))}>
+                      <span className={`lay ${l.id}`} />
+                      {l.label}
+                    </button>
+                  ))}
+                </div>
+              </Section>
+            )}
+            {isMedia && (
+              <Section title="Crop" closed reveal={cropAsked} onReset={() => upd((x) => ({ transform: { ...x.transform, crop: { l: 0, t: 0, r: 0, b: 0 } } }), "crop0")}>
                 {(["l", "r", "t", "b"] as const).map((side) => (
                   <Slider
                     key={side}
@@ -115,9 +159,24 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
                     reset={0}
                   />
                 ))}
-              </details>
+              </Section>
             )}
-            {isMain && <BackgroundPicker p={p} />}
+            <Section title="Blend" onReset={() => apply((q) => updateClip(q, c.id, (x) => ({ keyframes: (x.keyframes ?? []).map(({ opacity: _, ...k }) => k).filter((k) => Object.keys(k).length > 1), transform: { ...x.transform, opacity: 1 } })))}>
+              <Slider label="Opacity" value={vs.opacity} min={0} max={1} onChange={(v) => setVis("opacity", v)} format={pct} reset={1} keyframe={kfToggle("opacity")} />
+            </Section>
+            {isMain && (
+              <Section title="Background" closed>
+                <BackgroundPicker p={p} />
+              </Section>
+            )}
+          </>
+        )}
+
+        {tab === "transition" && (
+          <>
+            <p className="hint">How the clip before this one changes into it.</p>
+            <TransitionGrid value={c.transitionIn?.type ?? "cut"} onPick={(type) => apply((q) => setTransition(q, c.id, type, c.transitionIn?.duration ?? 0.5))} />
+            {c.transitionIn && <Slider label="Length" value={c.transitionIn.duration} min={0.1} max={2} step={0.1} onChange={(v) => apply((q) => setTransition(q, c.id, c.transitionIn!.type, v), key("tlen"))} format={secs} reset={0.5} />}
           </>
         )}
 
@@ -167,7 +226,7 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
             {isVisual && (
               <>
                 <h4>Keyframes</h4>
-                <p className="hint">Park the playhead, press ◆ next to Left/right, Up/down, Size or Opacity on the Position tab, then move the playhead and change the value. LahLah animates between them.</p>
+                <p className="hint">Park the playhead, press ◆ next to Left/right, Up/down, Size or Opacity on the Video or Basic tab, then move the playhead and change the value. LahLah animates between them.</p>
                 <div className="row wrap">
                   <Btn label="Ken Burns zoom" tip="Slow zoom from 100% to 115% across the clip" onClick={() => apply((q) => updateClip(q, c.id, { keyframes: [{ t: 0, scale: 1 }, { t: c.duration, scale: 1.15 }] }))} />
                   <Btn label="Pop in" tip="Grow from 60% with a fade in the first half second" onClick={() => apply((q) => updateClip(q, c.id, (x) => ({ keyframes: [{ t: 0, scale: x.transform.scale * 0.6, opacity: 0 }, { t: Math.min(0.5, c.duration), scale: x.transform.scale, opacity: 1 }] })))} />
@@ -199,6 +258,7 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
 
         {tab === "adjust" && (
           <>
+            <Section title="Looks" onReset={() => apply((q) => updateClip(q, c.id, (x) => ({ adjust: { ...x.adjust, ...LOOKS[0].adjust, look: LOOKS[0].id } })))}>
             <div className="looks">
               {LOOKS.map((l) => (
                 <button type="button" key={l.id} className={`look ${c.adjust.look === l.id || (!c.adjust.look && l.id === "none") ? "on" : ""}`} onClick={() => apply((q) => updateClip(q, c.id, (x) => ({ adjust: { ...x.adjust, ...l.adjust, look: l.id } })))}>
@@ -207,16 +267,39 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
                 </button>
               ))}
             </div>
+            </Section>
+            <Section title="Colour" onReset={() => upd((x) => ({ adjust: { ...x.adjust, brightness: 0, contrast: 1, saturation: 1, temperature: 0, vignette: 0, look: undefined } }), "col0")}>
             <Slider label="Brightness" value={c.adjust.brightness} min={-0.5} max={0.5} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, brightness: v } }), "br")} format={(v) => (v > 0 ? "+" : "") + Math.round(v * 100)} reset={0} />
             <Slider label="Contrast" value={c.adjust.contrast} min={0.5} max={1.8} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, contrast: v } }), "ct")} format={pct} reset={1} />
             <Slider label="Saturation" value={c.adjust.saturation} min={0} max={2.5} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, saturation: v } }), "sat")} format={pct} reset={1} />
             <Slider label="Temperature" value={c.adjust.temperature} min={-1} max={1} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, temperature: v } }), "temp")} format={(v) => (v > 0 ? "Warm " : v < 0 ? "Cool " : "") + Math.round(Math.abs(v) * 100)} reset={0} />
             <Slider label="Vignette" value={c.adjust.vignette} min={0} max={1} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, vignette: v } }), "vig")} format={pct} reset={0} />
+            </Section>
+            <Section title="Picture effects" onReset={() => upd((x) => ({ adjust: { ...x.adjust, blur: 0, sharpen: 0, grain: 0, hue: 0, invert: false } }), "fx0")}>
+              <PictureEffects c={c} />
+            </Section>
           </>
         )}
-
-      </div>
+      </fieldset>
     </div>
+  );
+}
+
+/** Blur, sharpen, film grain, hue and negative. Also used by the Effects panel. */
+export function PictureEffects({ c }: { c: Clip | null }) {
+  if (!c) return <p className="hint">Select a video or photo clip to use these.</p>;
+  const a = c.adjust;
+  const upd = (patch: Partial<Clip["adjust"]>, k: string) => !blockedByLock(c) && apply((q) => updateClip(q, c.id, (x) => ({ adjust: { ...x.adjust, ...patch } })), `${c.id}-fx-${k}`);
+  return (
+    <>
+      <Slider label="Blur" value={a.blur ?? 0} min={0} max={1} onChange={(v) => upd({ blur: v }, "blur")} format={pct} reset={0} />
+      <Slider label="Sharpen" value={a.sharpen ?? 0} min={0} max={1} onChange={(v) => upd({ sharpen: v }, "sharpen")} format={pct} reset={0} />
+      <Slider label="Film grain" value={a.grain ?? 0} min={0} max={1} onChange={(v) => upd({ grain: v }, "grain")} format={pct} reset={0} />
+      <Slider label="Hue" value={a.hue ?? 0} min={-180} max={180} step={1} onChange={(v) => upd({ hue: v }, "hue")} format={(v) => `${Math.round(v)}°`} reset={0} />
+      <label className="check">
+        <input type="checkbox" checked={!!a.invert} onChange={(e) => upd({ invert: e.target.checked }, "invert")} /> Negative
+      </label>
+    </>
   );
 }
 
@@ -272,6 +355,15 @@ export const TRANSITION_INFO: Record<TransitionType, { label: string; tip: strin
   zoom: { label: "Zoom", tip: "Punch in, then reveal the next shot", icon: "⊕" },
   wipe: { label: "Wipe", tip: "A hard edge sweeps across", icon: "▧" },
   dip: { label: "Dip to black", tip: "Fade out to black, then fade in", icon: "●" },
+  flash: { label: "Flash", tip: "A quick white flash between the shots", icon: "✺" },
+  slideright: { label: "Slide right", tip: "Next shot pushes in from the left", icon: "⇢" },
+  slideup: { label: "Slide up", tip: "Next shot pushes in from the bottom", icon: "⇡" },
+  slidedown: { label: "Slide down", tip: "Next shot pushes in from the top", icon: "⇣" },
+  wiperight: { label: "Wipe right", tip: "A hard edge sweeps left to right", icon: "◧" },
+  wipeup: { label: "Wipe up", tip: "A hard edge sweeps upwards", icon: "⬓" },
+  wipedown: { label: "Wipe down", tip: "A hard edge sweeps downwards", icon: "⬒" },
+  circleopen: { label: "Circle open", tip: "Next shot opens from a circle in the middle", icon: "◎" },
+  circleclose: { label: "Circle close", tip: "Next shot closes in from the edges", icon: "◉" },
 };
 
 export function TransitionGrid({ value, onPick }: { value: TransitionType; onPick: (t: TransitionType) => void }) {

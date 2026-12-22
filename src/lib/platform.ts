@@ -212,6 +212,19 @@ export async function ffmpegThumb(path: string): Promise<string | undefined> {
   return convertFileSrc(out);
 }
 
+/** Strip one sound's waveform to a transparent PNG (white shape), cached per source file. Returns a blob URL. */
+export async function ffmpegWave(path: string, seconds: number): Promise<string | undefined> {
+  const { join } = await import("@tauri-apps/api/path");
+  const { exists, readFile } = await import("@tauri-apps/plugin-fs");
+  const out = await join(await cacheDir("waves"), thumbName(path).replace("th-", "wv-").replace(".jpg", ".png"));
+  if (!(await exists(out).catch(() => false))) {
+    const w = Math.round(Math.min(6000, Math.max(300, seconds * 25)));
+    const h = await runFfmpeg(["-hide_banner", "-y", "-i", path, "-filter_complex", `[0:a:0]aformat=channel_layouts=mono,showwavespic=s=${w}x80:colors=white:scale=sqrt[w]`, "-map", "[w]", "-frames:v", "1", out]);
+    if ((await h.done).code !== 0) return undefined;
+  }
+  return URL.createObjectURL(new Blob([await readFile(out)], { type: "image/png" }));
+}
+
 // ---------------- files ----------------
 
 export async function pickMediaPaths(kind?: MediaKind): Promise<string[]> {

@@ -7,7 +7,7 @@ import { unlockAllMedia } from "./mediaUnlock";
 
 export type LeftTab = "media" | "audio" | "text" | "captions" | "stickers" | "effects" | "transitions" | "filters" | "adjustment" | "templates";
 export type MediaSource = "local" | "claude" | "library";
-export type InspectorTab = "text" | "video" | "audio" | "speed" | "animation" | "adjust";
+export type InspectorTab = "text" | "video" | "audio" | "speed" | "animation" | "adjust" | "transition";
 
 export interface UIState {
   selectedId: string | null;
@@ -22,7 +22,18 @@ export interface UIState {
   fullscreen: boolean;
   detailsOpen: boolean;
   compact: boolean;
+  /** The AI sidebar on the left is open. */
+  aiOpen: boolean;
   previewAxis: boolean;
+  /** The asset panel is open. Closed = a bigger player. */
+  leftOpen: boolean;
+  /** The right-hand column shows the track mixer instead of Details. */
+  mixerOpen: boolean;
+  /** Timeline mouse tool: pick and move, or click to cut. */
+  tool: "select" | "razor";
+  loop: boolean;
+  /** Player zoom: fit the panel, or a fraction of real size. */
+  playerZoom: "fit" | number;
   lastAutoSave?: number;
   exportOpen: boolean;
   commandOpen: boolean;
@@ -30,7 +41,7 @@ export interface UIState {
   projectPath?: string;
   dirty: boolean;
   lastSaved?: number;
-  exportPreset?: "tiktok" | "shorts" | "youtube";
+  exportPreset?: "tiktok" | "shorts" | "youtube" | "reels";
   exportQuality?: "720p" | "1080p" | "4k";
   /** Start exporting as soon as the dialog opens ("export for TikTok now"). */
   exportNow?: boolean;
@@ -67,7 +78,7 @@ export const store = makeStore<State>({
   project: newProject(),
   past: [],
   future: [],
-  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, detailsOpen: false, compact: false, previewAxis: false, exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
+  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, detailsOpen: false, compact: false, aiOpen: false, previewAxis: false, leftOpen: true, mixerOpen: false, tool: "select", loop: false, playerZoom: "fit", exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
 });
 
 export const clock = makeStore<{ t: number; playing: boolean }>({ t: 0, playing: false });
@@ -145,7 +156,15 @@ export function redo() {
 
 export function setUI(patch: Partial<UIState>) {
   const s = store.get();
-  store.set({ ...s, ui: { ...s.ui, ...patch } });
+  // Asking for an asset tab always shows it, even when the panel was closed.
+  const open = patch.leftTab && patch.leftOpen === undefined ? { leftOpen: true } : null;
+  const ui = { ...s.ui, ...open, ...patch };
+  // On a small window the AI sidebar and the asset panel take turns, so the player keeps its room.
+  if (typeof window !== "undefined" && window.innerWidth < 1400 && ui.aiOpen && ui.leftOpen) {
+    if (!s.ui.aiOpen) ui.leftOpen = false;
+    else if (!s.ui.leftOpen) ui.aiOpen = false;
+  }
+  store.set({ ...s, ui });
 }
 
 export function replaceProject(p: Project, path?: string) {
@@ -196,6 +215,11 @@ function tick(now: number) {
     // Trust the video when it is close to wall time and still moving (it may pull the playhead
     // back a few frames once, right after a clip starts). A stalled video must not freeze the clock.
     if (!stalled && Math.abs(m - t) < 0.25) t = m;
+  }
+  if (t >= end && store.get().ui.loop) {
+    clock.set({ ...c, t: 0 });
+    raf = requestAnimationFrame(tick);
+    return;
   }
   if (t >= end) {
     logPlayer("end", end);

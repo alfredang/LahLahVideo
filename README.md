@@ -13,18 +13,25 @@ A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLa
 ![Mac and Windows](https://img.shields.io/badge/Mac%20%7C%20Windows-desktop-2dd4bf)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-**Install:**
-[![Install on Mac (Apple silicon)](https://img.shields.io/badge/Install_on_Mac-Apple_silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_aarch64.dmg)
-[![Install on Mac (Intel)](https://img.shields.io/badge/Install_on_Mac-Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64.dmg)
-[![Install on Windows](https://img.shields.io/badge/Install_on_Windows-10_%2F_11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64-setup.exe)
+## Download
 
-<sub>Direct downloads of the newest release. Not sure which Mac you have? Apple menu › About This Mac: "Apple M…" means Apple silicon. Or use the [1-minute install](#1-minute-install) line, which picks for you.</sub>
+[![Download for Mac (Apple silicon)](https://img.shields.io/badge/Download_for_Mac-Apple_silicon-111111?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_aarch64.dmg)
+[![Download for Mac (Intel)](https://img.shields.io/badge/Download_for_Mac-Intel-555555?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64.dmg)
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-10_%2F_11-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64-setup.exe)
+
+| Your computer | Download | Then |
+|---|---|---|
+| **Mac**, M1 or newer | [LahLahVideo_aarch64.dmg](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_aarch64.dmg) | Open it and drag LahLah Video into Applications |
+| **Mac**, Intel | [LahLahVideo_x64.dmg](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64.dmg) | Open it and drag LahLah Video into Applications |
+| **Windows** 10 or 11 | [LahLahVideo_x64-setup.exe](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64-setup.exe) | Run it. If Windows asks, click **More info → Run anyway** |
+
+<sub>These links always give you the newest release. Not sure which Mac you have? Apple menu › About This Mac: "Apple M…" means Apple silicon. Or use the [1-minute install](#1-minute-install) line, which picks for you.</sub>
 
 </div>
 
-![LahLah Video: media bin on the left, player in the middle, Details on the right, timeline below, with a Kopi & Coins edit loaded from Claude's hand-off](docs/screenshot-editor.png)
+![LahLah Video: media on the left, player in the middle, Inspector on the right, timeline below, with the Kopi & Coins demo open](docs/screenshot-editor.png)
 
-If you have used CapCut you already know the layout: **Media and effects** top left, the **Player** in the middle, **Details** for the selected clip on the right, the **timeline** along the bottom, and one orange **Export** button. Everything runs on your computer.
+Drop an MP4 anywhere on the window and start cutting. The layout is the one every editor knows: **media and effects** on the left, the **player** in the middle, the **Inspector** or **Mixer** on the right, the **timeline** along the bottom, and one orange **Export** button. The **AI assistant** folds out on the far left. Close any panel for a bigger player. Light, dark or system theme, under the sun icon.
 
 ## Where LahLah Video fits
 
@@ -83,19 +90,47 @@ The Mac app is signed with an Apple Developer ID and notarized. The Windows inst
 
 | | |
 |---|---|
-| **Bring clips in** | Drag and drop videos, photos and music, or click Import; the round **+** on a card drops it at the playhead. Paste Higgsfield download links to pull shots straight onto the timeline. Open a `lahlah-edit.json` hand-off from Claude (**File → Open edit…**). |
-| **Cut on a real timeline** | Main video track (with a Cover tile) that snaps clips end to end, overlay, text and captions tracks above, audio below. Drag to move or reorder, drag edges to trim, **S** to split, Delete and ripple delete, duplicate, freeze frame, reverse, mirror, rotate, crop, snapping, a hover preview axis, zoom, undo and redo. Right-click a clip for more. |
+| **Bring clips in** | Drop videos, photos and music anywhere: on a track to place them there, on the media panel to keep them for later, anywhere else to add them to your video. A new project takes the shape of its first video. Or click Import; the round **+** on a card drops it at the playhead. Paste Higgsfield download links to pull shots straight onto the timeline. Open a `lahlah-edit.json` hand-off from Claude (**File → Open edit…**). |
+| **Cut on a real timeline** | Main video track (with a Cover tile) that snaps clips end to end, overlay, text and captions tracks above, audio below. Drag to move or reorder, drag edges to trim, **S** to split, a razor tool, one-key trims to the playhead, coloured and named markers, track locks, copy and paste (or paste only the look), separate the sound from a video, close gaps, Delete and ripple delete, duplicate, freeze frame, reverse, mirror, rotate, crop, snapping, a hover preview axis, zoom, undo and redo. Right-click a clip for more. |
 | **Pick the right shape** | 9:16 for TikTok, Shorts and Reels; 16:9 for YouTube; 1:1; 4:5. Fill the empty space with a blurred copy of the clip or a solid colour. |
 | **Move and style each clip** | Drag it on the preview. Position, size, rotate, flip, crop, opacity, speed from 0.25× to 4×, volume, mute, fade in and out, and keyframes for position, size and opacity (plus one-click Ken Burns zoom, Pop in, Slide up). |
-| **Join shots** | Cut, crossfade, slide, zoom, wipe and dip to black, between any two clips or across the whole video in one click. |
-| **Colour** | Brightness, contrast, saturation, temperature and vignette, plus eight looks: Kopi Warm, Shiok Pop, Noir, Vintage, Cool Night, Soft Film, Golden Hour and Original. |
+| **Join shots** | Cut, crossfade, zoom, dip to black, flash, slides and wipes in four directions, and circle open and close, between any two clips or across the whole video in one click. |
+| **Colour** | Brightness, contrast, saturation, temperature, vignette, blur, sharpen, film grain, hue and negative, plus eight looks: Kopi Warm, Shiok Pop, Noir, Vintage, Cool Night, Soft Film, Golden Hour and Original. |
 | **Words on screen** | Eight text styles (TikTok bold, Yellow pop, Neon night, Lower third…), a captions track you can edit line by line, SRT import and export, and optional auto-captions with your own OpenAI key. |
-| **Sound** | Background music, sound effects, voice-over recorded from your mic while the video plays, and music that ducks under your voice on export. |
+| **Sound** | Real waveforms, a mixer with a fader for each track, background music, sound effects, voice-over recorded from your mic while the video plays, and music that ducks under your voice on export. |
 | **Stickers** | 24 emoji stickers, from 🔥 to 🇸🇬. |
-| **Export** | MP4 (H.264 + AAC) at 720p, 1080p or 4K and 24, 30 or 60 fps, with TikTok, YouTube Shorts and YouTube 16:9 presets and a progress bar. Files land in `Movies/LahLah Video` (Mac) or `Videos\LahLah Video` (Windows) unless you pick another folder. |
+| **Export and share** | Download the MP4, or send it to YouTube, YouTube Shorts, TikTok or Instagram Reels ([how](#share-to-youtube-tiktok-and-instagram)). MP4 (H.264 + AAC) at 720p, 1080p or 4K and 24, 30 or 60 fps, with a progress bar. Files land in `Movies/LahLah Video` (Mac) or `Videos\LahLah Video` (Windows) unless you pick another folder. |
 | **Projects** | Save and open `.lahlah` files, automatic save while you work, and recent projects on the start screen. |
 | **Effects and templates** | Motion effects (slow zoom, zoom out, pop in, slide up, drift, fades) and starter templates for TikTok, YouTube and square posts. |
 | **Try it first** | **Templates › Kopi & Coins demo** builds a 12-second *Kopi & Coins* edit with transitions, text, captions, a sticker and music, so you can practise before your own clips arrive. |
+
+## Share to YouTube, TikTok and Instagram
+
+Press **Export**, pick where the video goes and write the caption once.
+
+| | |
+|---|---|
+| **YouTube** | Uploads straight to your channel, with title, description, hashtags as tags, and private, unlisted or public. Set it up once under **Settings › YouTube** with your own free Google "Desktop app" client ID. Without it, LahLah opens YouTube Studio and shows you the file. |
+| **TikTok and Instagram** | LahLah makes the MP4, copies your caption, opens the site and shows you the file to drag in. Both sites only let audited apps post publicly for you, so you press Post yourself. |
+
+## Edit by chatting or speaking: the AI panel
+
+Click **AI assistant** on the left edge. A sidebar opens with a chat to **Codex** (on the **Astra 6.3** model, or your own Codex default) or **Claude Code**. Ask for a new video or a change to this one. Collapse it when you are done. Type what you want, or press the mic and say it with [LahLah Voice](https://github.com/alfredang/lahlahvoiceapp); the edit lands on the timeline while you watch, and Undo takes it back.
+
+> **You:** add a crossfade between every shot, then put the title "Save first" at 2 seconds
+>
+> **AI:** ✓ Reading the timeline · ✓ Edit: add crossfade · ✓ Edit: add text 'Save first' at 2 seconds. *"Crossfades added between all 6 shots and the title sits at 2 s."*
+
+| | |
+|---|---|
+| **What it uses** | The `claude` or `codex` program already on your computer, with your own sign-in and plan. LahLah Video ships no model and stores no key. If it is not signed in, the panel shows a **Sign in** button that runs `codex login` (or `claude auth login`) in a terminal and opens your browser. |
+| **How it edits** | Through the same LahLah Video MCP server and local API described below, so **Settings › API › Allow API control** must be on, and Node.js 18+ must be installed. |
+| **What it knows** | Each message carries the project name, length, canvas, playhead and selection, so "split here" and "make this louder" work. |
+| **Edit this video** (default) | The agent can use the editor tools and read files. Nothing else. |
+| **Full access** | The agent can also run commands and write files without asking. Needed to *create* a video: generate shots with your Higgsfield tools, write a `lahlah-edit.json`, render. Files go to `Movies/LahLah Video/AI`. You are asked before it is turned on. |
+| **Speaking** | Mac: the mic starts LahLah Voice hands-free; press it again (or Space) to stop and send. It needs a LahLah Voice build that lists LahLah Video as an agent app; with an older one, click in the box and hold Fn. Windows: click in the box and press Win + H. |
+
+The panel works in the installed app. Under `npm run dev` (browser) it only explains itself, and under `npm run desktop` the mic button is not answered because a development build has no bundle identifier for LahLah Voice to trust.
 
 ## Use LahLah Video from Claude
 
@@ -156,7 +191,7 @@ Scripts (and LahLah Voice) can use the same API directly: HTTP on `127.0.0.1` wi
 
 ## Talk to it
 
-Press **Cmd+K** (Mac) or **Ctrl+K** (Windows), or click **Ask LahLah** at the bottom right of the timeline. Type, or dictate:
+Press **Cmd+K** (Mac) or **Ctrl+K** (Windows), or click **Command** at the top left of the timeline. Type, or dictate:
 
 - **Mac:** [LahLah Voice](https://github.com/alfredang/lahlahvoiceapp) types straight into the box. With *LahLah Video commands* on in LahLah Voice you can skip the box: say *"Video, split here"* from anywhere and LahLah Voice sends it through this app's API (or its `lahlahvideo://` link).
 - **Windows:** click in the box and press **Win+H**.
@@ -165,7 +200,7 @@ Commands run offline with a built-in parser: no account, no API key. Numbers can
 
 ![The command bar with "split at 3 seconds" typed in](docs/screenshot-command-bar.png)
 
-![Media › From Claude / Higgsfield: open lahlah-edit.json or paste Higgsfield links](docs/screenshot-claude-panel.png)
+![Media › Claude / Higgsfield: open lahlah-edit.json or paste Higgsfield links](docs/screenshot-claude-panel.png)
 
 | Play and move | Cut and trim | Speed and sound |
 |---|---|---|
@@ -192,6 +227,12 @@ Type `help` in the command bar for this list inside the app.
 |---|---|
 | Space | Play / pause |
 | S | Split at the playhead |
+| V / B | Select tool / razor tool |
+| Q / W | Trim everything left / right of the playhead |
+| M | Add or remove a marker |
+| N / L | Snapping / loop on or off |
+| ↑ / ↓ | Previous / next cut or marker |
+| Ctrl/Cmd + C / V | Copy / paste a clip (add Shift to paste only its look) |
 | Delete / Shift+Delete | Delete / ripple delete |
 | Cmd/Ctrl+D | Duplicate |
 | Cmd/Ctrl+Z, Cmd/Ctrl+Shift+Z | Undo, redo |
@@ -203,7 +244,7 @@ Type `help` in the command bar for this list inside the app.
 
 ## The hand-off file: `lahlah-edit.json`
 
-Claude's `higgsfield-video` skill writes this after Higgsfield renders the shots. LahLah Video reads it with **File → Open edit…**, **Media › From Claude / Higgsfield › Open lahlah-edit.json**, a drag onto the window, `lahlahvideo://open?file=…`, or the MCP tool `open_handoff`. Only `schema` and `clips[].src` are required; everything else is optional.
+Claude's `higgsfield-video` skill writes this after Higgsfield renders the shots. LahLah Video reads it with **File → Open edit…**, **Media › Claude / Higgsfield › Open lahlah-edit.json**, a drag onto the window, `lahlahvideo://open?file=…`, or the MCP tool `open_handoff`. Only `schema` and `clips[].src` are required; everything else is optional.
 
 ```json
 {
@@ -256,7 +297,7 @@ Pushing a `v*` tag runs [`.github/workflows/release.yml`](.github/workflows/rele
 | Part | Built with |
 |---|---|
 | Desktop shell | [Tauri 2](https://v2.tauri.app) (Rust) using the system web view, so the app stays small |
-| Editor | React 19 + TypeScript + Vite, white theme from LahLah Voice's design tokens ([`src/styles/tokens.css`](src/styles/tokens.css)) |
+| Editor | React 19 + TypeScript + Vite, light and dark themes ([`src/styles/tokens.css`](src/styles/tokens.css)) |
 | Claude | MCP server in [`mcp/`](mcp/) (`@modelcontextprotocol/sdk`), packed as a Claude Desktop extension (`.mcpb`); local API in [`src-tauri/src/control.rs`](src-tauri/src/control.rs) |
 | Export | [FFmpeg](https://ffmpeg.org) 6 static build ([ffmpeg-static](https://github.com/eugeneware/ffmpeg-static)), bundled as a sidecar. The whole timeline becomes one `filter_complex`: `xfade` for transitions, `overlay` for layers and keyframes, `eq`/`colortemperature`/`vignette` for colour, `amix` + `sidechaincompress` for music ducking. Text and stickers are drawn once on a canvas and burned in, so the MP4 matches the preview. |
 | Voice | Offline rule-based parser ([`src/commands/parse.ts`](src/commands/parse.ts)), deep links via `tauri-plugin-deep-link` |

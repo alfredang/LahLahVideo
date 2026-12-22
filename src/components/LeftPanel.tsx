@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { apply, clock, LeftTab, pause, project, seek, setUI, store, useStore } from "../lib/store";
 import { AspectId, Clip, MediaItem, TransitionType } from "../lib/types";
 import {
@@ -17,11 +17,10 @@ import {
   TEXT_PRESET_LABELS,
   TEXT_PRESETS,
   touch,
-  trackAccepts,
   trackOf,
   updateClip,
 } from "../lib/project";
-import { addAtPlayhead, addMusic, addToTimeline, clearCaptions, exportSrt, importDialog, importSrt, importUrls, newProjectAction, openDialog, targetClip } from "../actions";
+import { addAtPlayhead, blockedByLock, addMusic, addToTimeline, clearCaptions, exportSrt, importDialog, importSrt, importUrls, newProjectAction, openDialog, placeAt, targetClip } from "../actions";
 import { buildDemoProject, libraryMusic } from "../lib/demo";
 import { toggleVoiceOver, useRecorder } from "../lib/recorder";
 import { isDesktop, openExternal, pickFolder, reveal } from "../lib/platform";
@@ -29,37 +28,60 @@ import { autoCaptions, capcutHandover } from "../export/run";
 import { toast } from "../lib/toast";
 import { captionsOf } from "../lib/handoff";
 import { Btn, Icon, Slider } from "./ui";
-import { TransitionGrid } from "./Inspector";
+import { PictureEffects, TransitionGrid } from "./Inspector";
 
-const TABS: { id: LeftTab; label: string; icon: string; tip: string }[] = [
-  { id: "media", label: "Media", icon: "media", tip: "Import videos, photos and music, or bring in Claude and Higgsfield clips" },
-  { id: "audio", label: "Audio", icon: "music", tip: "Music, sound effects and voice-over" },
-  { id: "text", label: "Text", icon: "text", tip: "Titles and labels" },
-  { id: "captions", label: "Captions", icon: "captions", tip: "Subtitles, SRT files and auto-captions" },
-  { id: "stickers", label: "Stickers", icon: "sticker", tip: "Emoji stickers" },
-  { id: "effects", label: "Effects", icon: "effects", tip: "Motion effects: zoom, pop in, slide, fades" },
-  { id: "transitions", label: "Transitions", icon: "transition", tip: "Effects between two clips" },
-  { id: "filters", label: "Filters", icon: "filter", tip: "Colour looks" },
-  { id: "adjustment", label: "Adjustment", icon: "sliders", tip: "Brightness, contrast, saturation, temperature, vignette" },
-  { id: "templates", label: "Templates", icon: "new", tip: "Start from a ready-made project" },
+type TabInfo = { id: LeftTab; label: string; icon: string; tip: string };
+
+/** The asset toggles in the top bar. Each opens one panel; related tabs share it as sub-tabs. */
+export const ASSET_GROUPS: (TabInfo & { tabs: TabInfo[] })[] = [
+  {
+    id: "media", label: "Media", icon: "media", tip: "Your videos, photos and music, Claude and Higgsfield clips, and templates",
+    tabs: [
+      { id: "media", label: "Media", icon: "media", tip: "Import videos, photos and music, or bring in Claude and Higgsfield clips" },
+      { id: "templates", label: "Templates", icon: "new", tip: "Start from a ready-made project" },
+    ],
+  },
+  { id: "audio", label: "Audio", icon: "music", tip: "Music, sound effects and voice-over", tabs: [] },
+  {
+    id: "text", label: "Text", icon: "text", tip: "Titles, labels and stickers",
+    tabs: [
+      { id: "text", label: "Text", icon: "text", tip: "Titles and labels" },
+      { id: "stickers", label: "Stickers", icon: "sticker", tip: "Emoji stickers" },
+    ],
+  },
+  { id: "captions", label: "Captions", icon: "captions", tip: "Subtitles, SRT files and auto-captions", tabs: [] },
+  {
+    id: "effects", label: "Effects", icon: "effects", tip: "Motion, picture effects, filters and colour",
+    tabs: [
+      { id: "effects", label: "Effects", icon: "effects", tip: "Motion and picture effects" },
+      { id: "filters", label: "Filters", icon: "filter", tip: "Colour looks" },
+      { id: "adjustment", label: "Adjust", icon: "sliders", tip: "Brightness, contrast, saturation, temperature, vignette" },
+    ],
+  },
+  { id: "transitions", label: "Transitions", icon: "transition", tip: "Effects between two clips", tabs: [] },
 ];
+
+export const groupOf = (tab: LeftTab) => ASSET_GROUPS.find((g) => g.id === tab || g.tabs.some((t) => t.id === tab))!;
 
 export function LeftPanel() {
   const tab = useStore((s) => s.ui.leftTab);
-  const row = useRef<HTMLElement>(null);
+  const group = groupOf(tab);
   return (
-    <aside className="left panel">
-      <div className="left-tabs-wrap">
-        <nav className="left-tabs" aria-label="Assets" ref={row}>
-          {TABS.map((t) => (
-            <button type="button" key={t.id} className={tab === t.id ? "on" : ""} title={t.tip} onClick={() => setUI({ leftTab: t.id })} data-coach={t.id === "media" ? "media" : undefined}>
-              <Icon name={t.icon} size={19} />
-              <span>{t.label}</span>
-            </button>
-          ))}
-        </nav>
-        <button type="button" className="tabs-more" title="More tabs" onClick={() => row.current?.scrollBy({ left: 160, behavior: "smooth" })}>
-          <Icon name="chevronright" size={16} />
+    <aside className="left panel" aria-label={group.label}>
+      <div className="panel-head">
+        {group.tabs.length ? (
+          <nav className="seg" aria-label={group.label}>
+            {group.tabs.map((t) => (
+              <button type="button" key={t.id} className={tab === t.id ? "on" : ""} title={t.tip} onClick={() => setUI({ leftTab: t.id })}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        ) : (
+          <span>{group.label}</span>
+        )}
+        <button type="button" className="mini" title="Close this panel for a bigger player" aria-label="Close panel" onClick={() => setUI({ leftOpen: false })}>
+          <Icon name="x" size={15} />
         </button>
       </div>
       <div className="left-body">
@@ -129,11 +151,11 @@ function startMediaDrag(e: React.PointerEvent, m: MediaItem) {
     draggedAt = Date.now();
     const lane = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-track]") as HTMLElement | null;
     if (!lane) return;
-    const p = project();
-    const track = p.tracks.find((t) => t.id === lane.dataset.track);
-    const kind = m.kind === "audio" ? "audio" : m.kind === "image" ? "image" : "video";
-    const at = Math.max(0, (ev.clientX - lane.getBoundingClientRect().left) / store.get().ui.zoom);
-    addToTimeline(m.id, track && trackAccepts(track.type, kind) ? track.id : undefined, at);
+    if (!project().clips.length) {
+      addToTimeline(m.id);
+      return;
+    }
+    placeAt(m.id, Math.max(0, (ev.clientX - lane.getBoundingClientRect().left) / store.get().ui.zoom), lane.dataset.track);
   };
   window.addEventListener("pointermove", move);
   window.addEventListener("pointerup", up);
@@ -185,7 +207,6 @@ function MediaCard({ m, list }: { m: MediaItem; list?: boolean }) {
 
 function MediaTab() {
   const source = useStore((s) => s.ui.mediaSource);
-  const [open, setOpen] = useState({ yours: true, claude: true, library: true });
   const nav = (id: "local" | "claude" | "library", label: string, tip: string) => (
     <button type="button" className={source === id ? "on" : ""} onClick={() => setUI({ mediaSource: id })} title={tip} data-coach={id === "claude" ? "claude" : undefined}>
       {label}
@@ -194,18 +215,9 @@ function MediaTab() {
   return (
     <div className="media-tab">
       <nav className="subnav" aria-label="Media sources">
-        <button type="button" className="group" onClick={() => setOpen({ ...open, yours: !open.yours })}>
-          Yours <Icon name={open.yours ? "chevron" : "chevronright"} size={13} />
-        </button>
-        {open.yours && nav("local", "Import", "Videos, photos and music on this computer")}
-        <button type="button" className="group" onClick={() => setOpen({ ...open, claude: !open.claude })}>
-          Claude <Icon name={open.claude ? "chevron" : "chevronright"} size={13} />
-        </button>
-        {open.claude && nav("claude", "From Claude / Higgsfield", "Open Claude's lahlah-edit.json or paste Higgsfield links")}
-        <button type="button" className="group" onClick={() => setOpen({ ...open, library: !open.library })}>
-          Library <Icon name={open.library ? "chevron" : "chevronright"} size={13} />
-        </button>
-        {open.library && nav("library", "Built-in", "A demo project and a royalty-free music loop")}
+        {nav("local", "My files", "Videos, photos and music on this computer")}
+        {nav("claude", "Claude / Higgsfield", "Open Claude's lahlah-edit.json or paste Higgsfield links")}
+        {nav("library", "Built-in", "A demo project and a royalty-free music loop")}
       </nav>
       <div className="media-main">{source === "claude" ? <ClaudePanel /> : source === "library" ? <LibraryPanel /> : <YoursPanel />}</div>
     </div>
@@ -406,7 +418,7 @@ function AudioTab() {
       <Btn big kind="primary" icon="music" label="Add music" tip="Pick a song; it lands on the Music track from 0:00" onClick={addMusic} className="wide" />
       <Btn big icon="mic" label={rec.recording ? "Stop recording" : "Record voice-over"} kind={rec.recording ? "danger" : "plain"} tip="Records from your microphone while the video plays (R)" onClick={toggleVoiceOver} className="wide" />
       <Btn icon="import" label="Import sound effect" tip="Add a sound file to the Voice-over & SFX track" onClick={() => importDialog("audio", { toTimeline: true, trackId: project().tracks.filter((t) => t.type === "audio")[1]?.id })} className="wide" />
-      <p className="hint">Music ducks (gets quieter) under voice-over when you export. Turn it off in Project settings.</p>
+      <p className="hint">Music ducks (gets quieter) under voice-over when you export. Turn it off under Project details.</p>
       <p className="hint">Use music you have the rights to: TikTok's and YouTube's own libraries, or royalty-free sites.</p>
       <div className="media-grid">
         {media.map((m) => (
@@ -455,7 +467,7 @@ function TextTab() {
 function StickerTab() {
   return (
     <div className="tab">
-      <p className="hint">Click to drop a sticker at the playhead. Drag it on the preview, resize it in Position.</p>
+      <p className="hint">Click to drop a sticker at the playhead. Drag it on the preview, resize it in the Inspector.</p>
       <div className="sticker-grid">
         {STICKERS.map((s) => (
           <button
@@ -495,12 +507,14 @@ function EffectsTab() {
       <p className="hint">{ok ? "Click an effect to apply it to the selected clip." : "Select a clip, text or sticker on the timeline first."}</p>
       <div className="effect-grid">
         {EFFECTS.map((e) => (
-          <button type="button" key={e.id} disabled={!ok} title={e.tip} className={`effect fx-${e.id}`} onClick={() => c && apply((q) => updateClip(q, c.id, e.apply(c)))}>
+          <button type="button" key={e.id} disabled={!ok} title={e.tip} className={`effect fx-${e.id}`} onClick={() => c && !blockedByLock(c) && apply((q) => updateClip(q, c.id, e.apply(c)))}>
             <span className="fx-demo" />
             {e.label}
           </button>
         ))}
       </div>
+      <h4>Picture</h4>
+      <PictureEffects c={ok && (c.type === "video" || c.type === "image") ? c : null} />
     </div>
   );
 }
@@ -512,7 +526,7 @@ function TransitionsTab() {
   const sel = p.clips.find((c) => c.id === selectedId);
   const target = sel && trackOf(p, sel)?.type === "main" ? sel : null;
   const idx = target ? main.findIndex((c) => c.id === target.id) : -1;
-  const applyAll = (type: TransitionType) => apply((q) => main.slice(1).reduce((acc, c) => setTransition(acc, c.id, type, 0.5), q));
+  const applyAll = (type: TransitionType) => !blockedByLock(main[0]) && apply((q) => main.slice(1).reduce((acc, c) => setTransition(acc, c.id, type, 0.5), q));
   return (
     <div className="tab">
       {main.length < 2 ? (
@@ -522,7 +536,7 @@ function TransitionsTab() {
           <p className="hint">
             Between clip {idx} and clip {idx + 1}:
           </p>
-          <TransitionGrid value={target!.transitionIn?.type ?? "cut"} onPick={(t) => apply((q) => setTransition(q, target!.id, t, target!.transitionIn?.duration ?? 0.5))} />
+          <TransitionGrid value={target!.transitionIn?.type ?? "cut"} onPick={(t) => !blockedByLock(target!) && apply((q) => setTransition(q, target!.id, t, target!.transitionIn?.duration ?? 0.5))} />
         </>
       ) : (
         <p className="hint">Click the small square between two clips on the timeline, or a clip after the first, then pick a transition.</p>
@@ -544,7 +558,7 @@ function FiltersTab() {
   const main = clipsOnTrack(p, mainTrack(p).id);
   return (
     <div className="tab">
-      <p className="hint">{visual ? "Click a look to apply it to the selected clip. Fine-tune in Colour on the right." : "Select a video or photo clip first."}</p>
+      <p className="hint">{visual ? "Click a look to apply it to the selected clip. Fine-tune it under Adjust." : "Select a video or photo clip first."}</p>
       <div className="looks big">
         {LOOKS.map((l) => (
           <button

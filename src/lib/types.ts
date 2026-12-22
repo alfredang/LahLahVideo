@@ -28,10 +28,21 @@ export interface Track {
   name: string;
   muted?: boolean;
   hidden?: boolean;
+  /** Locked tracks ignore drags, trims, splits and deletes. */
+  locked?: boolean;
+  /** Mixer level, multiplied with each clip's own volume. 0..2, 1 = unchanged. */
+  volume?: number;
 }
 
-export type TransitionType = "cut" | "crossfade" | "slide" | "zoom" | "wipe" | "dip";
-export const TRANSITIONS: TransitionType[] = ["cut", "crossfade", "slide", "zoom", "wipe", "dip"];
+export interface Marker {
+  id: string;
+  t: number; // seconds on the timeline
+  color: string;
+  label?: string;
+}
+
+export const TRANSITIONS = ["cut", "crossfade", "slide", "zoom", "wipe", "dip", "slideright", "slideup", "slidedown", "wiperight", "wipeup", "wipedown", "circleopen", "circleclose", "flash"] as const;
+export type TransitionType = (typeof TRANSITIONS)[number];
 
 export interface Transform {
   x: number; // offset from centre, fraction of canvas width
@@ -51,6 +62,12 @@ export interface Adjust {
   temperature: number; // -1 (cool) .. 1 (warm)
   vignette: number; // 0..1
   look?: string; // named look id
+  // Picture effects. Optional so older projects open unchanged; 0 or missing = off.
+  blur?: number; // 0..1
+  sharpen?: number; // 0..1
+  grain?: number; // 0..1
+  hue?: number; // degrees, -180..180
+  invert?: boolean;
 }
 
 export interface Keyframe {
@@ -113,6 +130,7 @@ export interface Project {
   media: MediaItem[];
   tracks: Track[];
   clips: Clip[];
+  markers?: Marker[];
   higgsfield?: { name?: string; url?: string };
   platform?: string;
   createdAt: number;

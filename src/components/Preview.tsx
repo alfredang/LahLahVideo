@@ -11,10 +11,14 @@ import {
   setAspect,
   totalDuration,
   transitionLength,
+  isLocked,
+  markersOf,
   updateClip,
   upsertKeyframe,
 } from "../lib/project";
 import { previewImage } from "../lib/raster";
+import { BLUR_PX } from "../export/ffmpeg";
+import { jump } from "../actions";
 import { useRecorder } from "../lib/recorder";
 import { Btn, Icon } from "./ui";
 import { EmptyStage } from "./EmptyStage";
@@ -24,18 +28,27 @@ import { toast } from "../lib/toast";
 interface Fx {
   opacity: number;
   tx: number;
+  ty: number;
+  mask?: string;
   scale: number;
   clip?: string;
   hidden?: boolean;
 }
 
-function mainFx(main: Clip[], t: number, W: number): { fx: Map<string, Fx>; dip: number } {
+const smooth = (a: number, b: number, x: number) => {
+  const v = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return v * v * (3 - 2 * v);
+};
+
+/** The same transitions FFmpeg's xfade draws in the export. `veil` is the black or white in a dip or flash. */
+function mainFx(main: Clip[], t: number, W: number, H: number): { fx: Map<string, Fx>; veil: number; white: boolean } {
   const fx = new Map<string, Fx>();
-  let dip = 0;
+  let veil = 0;
+  let white = false;
   for (let i = 0; i < main.length; i++) {
     const c = main[i];
     if (t < c.start || t >= clipEnd(c)) continue;
-    fx.set(c.id, { opacity: 1, tx: 0, scale: 1 });
+    fx.set(c.id, { opacity: 1, tx: 0, ty: 0, scale: 1 });
   }
   for (let i = 1; i < main.length; i++) {
     const c = main[i];
@@ -43,8 +56,8 @@ function mainFx(main: Clip[], t: number, W: number): { fx: Map<string, Fx>; dip:
     const L = transitionLength(prev, c);
     if (!L || t < c.start || t >= c.start + L || !c.transitionIn) continue;
     const p = (t - c.start) / L;
-    const inc = fx.get(c.id) ?? { opacity: 1, tx: 0, scale: 1 };
-    const out = fx.get(prev.id) ?? { opacity: 1, tx: 0, scale: 1 };
+    const inc = fx.get(c.id) ?? { opacity: 1, tx: 0, ty: 0, scale: 1 };
+    const out = fx.get(prev.id) ?? { opacity: 1, tx: 0, ty: 0, scale: 1 };
     switch (c.transitionIn.type) {
       case "crossfade":
         inc.opacity = p;
@@ -61,16 +74,51 @@ function mainFx(main: Clip[], t: number, W: number): { fx: Map<string, Fx>; dip:
       case "wipe":
         inc.clip = `inset(0 0 0 ${((1 - p) * 100).toFixed(2)}%)`;
         break;
+      case "slideright":
+        out.tx = p * W;
+        inc.tx = (p - 1) * W;
+        break;
+      case "slideup":
+        out.ty = -p * H;
+        inc.ty = (1 - p) * H;
+        break;
+      case "slidedown":
+        out.ty = p * H;
+        inc.ty = (p - 1) * H;
+        break;
+      case "wiperight":
+        inc.clip = `inset(0 ${((1 - p) * 100).toFixed(2)}% 0 0)`;
+        break;
+      case "wipeup":
+        inc.clip = `inset(${((1 - p) * 100).toFixed(2)}% 0 0 0)`;
+        break;
+      case "wipedown":
+        inc.clip = `inset(0 0 ${((1 - p) * 100).toFixed(2)}% 0)`;
+        break;
+      case "circleopen":
+      case "circleclose": {
+        // A soft edge one half-diagonal wide travels through the picture.
+        const z = Math.hypot(W, H) / 2;
+        const open = c.transitionIn.type === "circleopen";
+        const r0 = (p - 0.5) * 3 * z * (open ? 1 : -1);
+        inc.mask = `radial-gradient(circle at center, ${open ? "#000" : "transparent"} ${r0.toFixed(1)}px, ${open ? "transparent" : "#000"} ${(r0 + z).toFixed(1)}px)`;
+        break;
+      }
       case "dip":
-        dip = 1 - Math.abs(2 * p - 1);
-        if (p < 0.5) inc.hidden = true;
+      case "flash": {
+        const a = (1 - p) * smooth(0.8, 1, 1 - p);
+        const b = p * (1 - smooth(0.2, 1, 1 - p));
+        veil = 1 - a - b;
+        white = c.transitionIn.type === "flash";
+        if (a > b) inc.hidden = true;
         else out.hidden = true;
         break;
+      }
     }
     fx.set(c.id, inc);
     fx.set(prev.id, out);
   }
-  return { fx, dip };
+  return { fx, veil, white };
 }
 
 function fitBox(m: MediaItem | undefined, c: Clip, W: number, H: number) {
@@ -88,6 +136,20 @@ function filterCss(c: Clip) {
   return `brightness(${1 + a.brightness * 0.6}) contrast(${a.contrast}) saturate(${a.saturation})${warm}`;
 }
 
+/** Effects drawn on the picture itself, clipped by its box, in the same strength as the export. */
+function pictureCss(c: Clip): string | undefined {
+  const a = c.adjust;
+  const f = [
+    a.hue ? `hue-rotate(${a.hue}deg)` : "",
+    a.invert ? "invert(1)" : "",
+    a.sharpen ? `url(#sharp-${c.id})` : "",
+    a.blur ? `blur(${(a.blur * BLUR_PX).toFixed(1)}px)` : "",
+  ].filter(Boolean);
+  return f.length ? f.join(" ") : undefined;
+}
+
+const GRAIN = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter><rect width="256" height="256" filter="url(#n)"/></svg>')}")`;
+
 function MediaEl({
   clip,
   media,
@@ -98,6 +160,7 @@ function MediaEl({
   onEl,
   master,
   parked,
+  gain = 1,
 }: {
   clip: Clip;
   media: MediaItem;
@@ -108,6 +171,8 @@ function MediaEl({
   onEl?: (el: HTMLVideoElement | null) => void;
   master?: boolean;
   parked?: boolean;
+  /** The track's own volume, from the mixer. */
+  gain?: number;
 }) {
   const ref = useRef<HTMLVideoElement>(null);
   const starting = useRef(false);
@@ -136,7 +201,7 @@ function MediaEl({
     if (el.playbackRate !== clip.speed) el.playbackRate = clip.speed;
     const mute = muted || clip.muted;
     if (el.muted !== mute) el.muted = mute;
-    const vol = Math.min(1, clip.volume * fadeFactor(clip, local));
+    const vol = Math.min(1, clip.volume * gain * fadeFactor(clip, local));
     if (Math.abs(el.volume - vol) > 0.01) el.volume = vol;
     if (active && playing) {
       if (el.paused) {
@@ -165,7 +230,7 @@ function MediaEl({
     }
   });
   const preload = parked ? "metadata" : "auto";
-  if (media.kind === "audio") return <audio ref={ref as any} src={media.url} preload={preload} />;
+  if (clip.type === "audio") return <audio ref={ref as any} src={media.url} preload={preload} />;
   return <video ref={ref} src={media.url} preload={preload} playsInline className="media" />;
 }
 
@@ -262,8 +327,10 @@ function MainLayer({
   const wrap: CSSProperties = {
     opacity: fx.hidden || preload || parked ? 0 : fx.opacity,
     visibility: preload || parked ? "hidden" : undefined,
-    transform: `translateX(${fx.tx}px) scale(${fx.scale})`,
+    transform: `translate(${fx.tx}px, ${fx.ty}px) scale(${fx.scale})`,
     clipPath: fx.clip,
+    maskImage: fx.mask,
+    WebkitMaskImage: fx.mask,
     filter: fade < 1 ? `brightness(${fade})` : undefined,
   };
   return (
@@ -271,7 +338,7 @@ function MainLayer({
       {p.background.type === "blur" && !preload && !parked ? <BlurBackdrop get={getEl} url={m.url} kind={m.kind} W={W} H={H} /> : <div className="solid-bg" style={{ background: p.background.color }} />}
       <ClipBox c={c} m={m} vs={vs} box={box} W={W} H={H} fade={1} onPick={onPick}>
         {m.kind === "video" ? (
-          <MediaEl clip={c} media={m} active={!preload && !parked} t={t} playing={playing} muted={muted} onEl={setEl} master={master} parked={parked} />
+          <MediaEl clip={c} media={m} active={!preload && !parked} t={t} playing={playing} muted={muted} onEl={setEl} master={master} parked={parked} gain={gainOf(p, c)} />
         ) : (
           <img className="media" src={m.url} alt="" draggable={false} />
         )}
@@ -279,6 +346,8 @@ function MainLayer({
     </div>
   );
 }
+
+const gainOf = (p: Project, c: Clip) => p.tracks.find((x) => x.id === c.trackId)?.volume ?? 1;
 
 function ClipBox({ c, m, vs, box, W, H, fade, children, onPick }: { c: Clip; m?: MediaItem; vs: ReturnType<typeof interpolateKeyframes>; box: { w: number; h: number }; W: number; H: number; fade: number; children: React.ReactNode; onPick: (e: React.PointerEvent, c: Clip) => void }) {
   const selectedId = useStore((s) => s.ui.selectedId);
@@ -297,9 +366,17 @@ function ClipBox({ c, m, vs, box, W, H, fade, children, onPick }: { c: Clip; m?:
   };
   return (
     <div className={`clip-box ${selectedId === c.id ? "sel" : ""}`} style={style} onPointerDown={(e) => onPick(e, c)}>
-      <div className="clip-inner" style={{ width: innerW, height: innerH, left: -cr.l * innerW, top: -cr.t * innerH }}>
+      {!!a.sharpen && (
+        <svg width="0" height="0" style={{ position: "absolute" }} aria-hidden>
+          <filter id={`sharp-${c.id}`} colorInterpolationFilters="sRGB">
+            <feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix={`0 ${-a.sharpen} 0 ${-a.sharpen} ${1 + 4 * a.sharpen} ${-a.sharpen} 0 ${-a.sharpen} 0`} />
+          </filter>
+        </svg>
+      )}
+      <div className="clip-inner" style={{ width: innerW, height: innerH, left: -cr.l * innerW, top: -cr.t * innerH, filter: pictureCss(c) }}>
         {children}
       </div>
+      {!!a.grain && <div className="grain" style={{ backgroundImage: GRAIN, opacity: a.grain * 0.45 }} />}
       {a.temperature !== 0 && (
         <div className="tint" style={{ background: a.temperature > 0 ? `rgba(255,140,30,${a.temperature * 0.5})` : `rgba(40,130,255,${-a.temperature * 0.5})` }} />
       )}
@@ -315,14 +392,16 @@ export function Preview() {
   const recording = useRecorder().recording;
   const { w: W, h: H } = canvasSize(p);
   const wrapRef = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.3);
+  const [fit, setFit] = useState(0.3);
+  const zoom = useStore((s) => s.ui.playerZoom);
+  const scale = zoom === "fit" ? fit : zoom;
 
   useLayoutEffect(() => {
     const el = wrapRef.current;
     if (!el) return;
     const ro = new ResizeObserver(() => {
       const r = el.getBoundingClientRect();
-      setScale(Math.max(0.05, Math.min((r.width - 24) / W, (r.height - 24) / H)));
+      setFit(Math.max(0.05, Math.min((r.width - 24) / W, (r.height - 24) / H)));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -330,7 +409,7 @@ export function Preview() {
 
   const total = totalDuration(p);
   const main = clipsOnTrack(p, mainTrack(p).id);
-  const { fx, dip } = mainFx(main, t, W);
+  const { fx, veil, white } = mainFx(main, t, W, H);
   const hidden = new Set(p.tracks.filter((x) => x.hidden).map((x) => x.id));
   // The incoming main-track video (latest start under the playhead) drives the clock.
   const masterId = main.filter((c) => fx.has(c.id) && c.type === "video" && !hidden.has(c.trackId)).sort((a, b) => b.start - a.start)[0]?.id;
@@ -343,6 +422,7 @@ export function Preview() {
   const onPick = (e: React.PointerEvent, c: Clip) => {
     e.stopPropagation();
     setUI({ selectedId: c.id });
+    if (isLocked(p, c)) return;
     const vs = interpolateKeyframes(c, clock.get().t - c.start);
     drag.current = { id: c.id, x0: e.clientX, y0: e.clientY, cx: vs.x, cy: vs.y };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
@@ -367,11 +447,12 @@ export function Preview() {
   const full = useStore((s) => s.ui.fullscreen);
   return (
     <div className={`preview panel ${full ? "fullscreen" : ""}`}>
-      <PlayerHeader />
-      <div className="stage-wrap" ref={wrapRef} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onPointerDown={() => setUI({ selectedId: null })}>
+      <PlayerHeader W={W} H={H} />
+      <div className={`stage-wrap ${zoom === "fit" ? "" : "zoomed"}`} ref={wrapRef} onPointerMove={onMove} onPointerUp={() => (drag.current = null)} onPointerDown={() => setUI({ selectedId: null })}>
         {p.clips.length === 0 ? (
           <EmptyStage />
         ) : (
+          <div className="stage-pan" style={zoom === "fit" ? undefined : { width: W * scale + 24, height: H * scale + 24 }}>
           <div className="stage" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
             {main
               .filter((c) => !hidden.has(c.trackId))
@@ -380,7 +461,7 @@ export function Preview() {
                   key={c.id}
                   p={p}
                   c={c}
-                  fx={fx.get(c.id) ?? { opacity: 0, tx: 0, scale: 1, hidden: true }}
+                  fx={fx.get(c.id) ?? { opacity: 0, tx: 0, ty: 0, scale: 1, hidden: true }}
                   preload={!fx.has(c.id) && c.start > t && c.start - t < 1.5}
                   parked={!fx.has(c.id) && !(c.start > t && c.start - t < 1.5)}
                   master={c.id === masterId}
@@ -392,7 +473,7 @@ export function Preview() {
                   onPick={onPick}
                 />
               ))}
-            {dip > 0 && <div className="dip" style={{ opacity: dip }} />}
+            {veil > 0 && <div className="dip" style={{ opacity: veil, background: white ? "#fff" : "#000" }} />}
             {order.flatMap((track) =>
               track.hidden
                 ? []
@@ -415,7 +496,7 @@ export function Preview() {
                       if (!m) return null;
                       return (
                         <ClipBox key={c.id} c={c} m={m} vs={vs} box={fitBox(m, { ...c, transform: { ...c.transform, scale: vs.scale } }, W, H)} W={W} H={H} fade={fade} onPick={onPick}>
-                          {m.kind === "video" ? <MediaEl clip={c} media={m} active t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} /> : <img className="media" src={m.url} alt="" draggable={false} />}
+                          {m.kind === "video" ? <MediaEl clip={c} media={m} active t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} gain={gainOf(p, c)} /> : <img className="media" src={m.url} alt="" draggable={false} />}
                         </ClipBox>
                       );
                     }),
@@ -426,9 +507,10 @@ export function Preview() {
               .map((c) => {
                 const m = p.media.find((x) => x.id === c.mediaId);
                 const on = active(c);
-                return m ? <MediaEl key={c.id} clip={c} media={m} active={on} parked={!on} t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} /> : null;
+                return m ? <MediaEl key={c.id} clip={c} media={m} active={on} parked={!on} t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} gain={gainOf(p, c)} /> : null;
               })}
             {recording && <div className="rec-badge">● REC</div>}
+          </div>
           </div>
         )}
       </div>
@@ -437,54 +519,106 @@ export function Preview() {
   );
 }
 
+function ScrubBar({ t, total }: { t: number; total: number }) {
+  const p = useStore((s) => s.project);
+  const bar = useRef<HTMLDivElement>(null);
+  if (total <= 0) return <div className="scrub" />;
+  const at = (x: number) => {
+    const r = bar.current!.getBoundingClientRect();
+    seek(Math.max(0, Math.min(1, (x - r.left) / r.width)) * total);
+  };
+  const pos = (s: number) => `${Math.min(100, (s / total) * 100)}%`;
+  return (
+    <div
+      className="scrub"
+      ref={bar}
+      role="slider"
+      tabIndex={0}
+      aria-label="Position in the video"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(total)}
+      aria-valuenow={Math.round(t)}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        at(e.clientX);
+      }}
+      onPointerMove={(e) => e.currentTarget.hasPointerCapture(e.pointerId) && at(e.clientX)}
+    >
+      <div className="scrub-track">
+        <div className="scrub-done" style={{ width: pos(t) }} />
+        {markersOf(p).map((m) => (
+          <i key={m.id} style={{ left: pos(m.t), background: m.color }} />
+        ))}
+      </div>
+      <div className="scrub-knob" style={{ left: pos(t) }} />
+    </div>
+  );
+}
+
 function PreviewBar({ t, total, playing }: { t: number; total: number; playing: boolean }) {
   const p = useStore((s) => s.project);
   const full = useStore((s) => s.ui.fullscreen);
+  const loop = useStore((s) => s.ui.loop);
   return (
-    <div className="preview-bar">
-      <div className="pb-left">
-        <span className="timecode">
-          <b>{timecode(t, p.fps)}</b> / {timecode(total, p.fps)}
-        </span>
-      </div>
-      <div className="pb-mid">
-        <Btn icon="start" tip="Go to start (Home)" onClick={() => seek(0)} kind="ghost" />
-        <button type="button" className="play-btn" onClick={togglePlay} title="Play / pause (Space)" aria-label="Play or pause">
-          <Icon name={playing ? "pause" : "play"} size={22} />
-        </button>
-        <Btn icon="end" tip="Go to end (End)" onClick={() => seek(total)} kind="ghost" />
-      </div>
-      <div className="pb-right">
-        <label className="ratio-select" title="Canvas ratio: 9:16 for TikTok, Shorts and Reels; 16:9 for YouTube">
-          <span>Ratio</span>
-          <select value={p.aspect} onChange={(e) => apply((q) => setAspect(q, e.target.value as AspectId))}>
-            {(Object.keys(ASPECTS) as AspectId[]).map((id) => (
-              <option key={id} value={id} title={ASPECTS[id].hint}>
-                {id}
-              </option>
-            ))}
-          </select>
-        </label>
-        <Btn icon="fullscreen" tip={full ? "Exit full screen (Esc)" : "Full screen preview"} onClick={() => setUI({ fullscreen: !full })} kind="ghost" />
+    <div className="preview-foot">
+      <ScrubBar t={t} total={total} />
+      <div className="preview-bar">
+        <div className="pb-left">
+          <span className="timecode">
+            <b>{timecode(t, p.fps)}</b> <span className="of">/ {timecode(total, p.fps)}</span>
+          </span>
+        </div>
+        <div className="pb-mid">
+          <Btn icon="start" className="edge" tip="Go to start (Home)" onClick={() => seek(0)} kind="ghost" />
+          <Btn icon="prev" tip="Previous cut or marker (↑)" onClick={() => jump(-1)} kind="ghost" />
+          <button type="button" className="play-btn" onClick={togglePlay} title="Play / pause (Space)" aria-label="Play or pause">
+            <Icon name={playing ? "pause" : "play"} size={20} />
+          </button>
+          <Btn icon="next" tip="Next cut or marker (↓)" onClick={() => jump(1)} kind="ghost" />
+          <Btn icon="loop" tip={loop ? "Loop is on (L)" : "Loop the video (L)"} active={loop} onClick={() => setUI({ loop: !loop })} kind="ghost" />
+        </div>
+        <div className="pb-right">
+          <label className="ratio-select" title="Canvas shape: 9:16 for TikTok, Shorts and Reels; 16:9 for YouTube">
+            <select value={p.aspect} aria-label="Canvas shape" onChange={(e) => apply((q) => setAspect(q, e.target.value as AspectId))}>
+              {(Object.keys(ASPECTS) as AspectId[]).map((id) => (
+                <option key={id} value={id} title={ASPECTS[id].hint}>
+                  {id}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Btn icon="fullscreen" tip={full ? "Exit full screen (Esc)" : "Full screen preview"} onClick={() => setUI({ fullscreen: !full })} kind="ghost" />
+        </div>
       </div>
     </div>
   );
 }
 
-function timecode(s: number, fps: number) {
+export function timecode(s: number, fps: number) {
   const f = Math.floor((s - Math.floor(s)) * fps);
   const t = Math.floor(s);
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(Math.floor(t / 3600))}:${pad(Math.floor((t % 3600) / 60))}:${pad(t % 60)}:${pad(f)}`;
 }
 
-function PlayerHeader() {
+function PlayerHeader({ W, H }: { W: number; H: number }) {
+  const zoom = useStore((s) => s.ui.playerZoom);
   const [open, setOpen] = useState(false);
   const p = useStore((s) => s.project);
   const full = useStore((s) => s.ui.fullscreen);
   return (
     <div className="panel-head">
-      <span>Player</span>
+      <select className="zoom-select" value={String(zoom)} aria-label="Player zoom" title="Player zoom" onChange={(e) => setUI({ playerZoom: e.target.value === "fit" ? "fit" : Number(e.target.value) })}>
+        <option value="fit">Fit</option>
+        {[0.25, 0.5, 1, 2].map((z) => (
+          <option key={z} value={z}>
+            {z * 100}%
+          </option>
+        ))}
+      </select>
+      <span className="player-meta">
+        {W} × {H} · {p.fps} fps
+      </span>
       <div className="file-menu">
         <button type="button" className="mini" title="Player options" onClick={() => setOpen(!open)}>
           <Icon name="menu" size={16} />

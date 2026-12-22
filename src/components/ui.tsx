@@ -1,4 +1,4 @@
-import { ReactNode } from "react";
+import { ReactNode, useEffect, useState } from "react";
 
 const PATHS: Record<string, ReactNode> = {
   play: <path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none" />,
@@ -127,6 +127,25 @@ const PATHS: Record<string, ReactNode> = {
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   reverse: <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />,
   axis: <path d="M12 3v18M8 7l4-4 4 4" />,
+  collapse: <path d="M4 4v16M20 12H9m0 0 4-4m-4 4 4 4" />,
+  razor: <path d="M12 3v3M12 18v3M4 8h16v8H4zM8 12h8" />,
+  marker: <path d="M6 3h12v11l-6 6-6-6z" />,
+  lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
+  unlock: <path d="M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2" />,
+  mixer: <path d="M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 8h4" />,
+  inspector: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />,
+  loop: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1" />,
+  prev: <path d="M17 6l-7 6 7 6zM7 6v12" />,
+  next: <path d="M7 6l7 6-7 6zM17 6v12" />,
+  trimleft: <path d="M9 4v16M9 6h9a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H9M5 9l-2 3 2 3" />,
+  trimright: <path d="M15 4v16M15 6H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h9M19 9l2 3-2 3" />,
+  detach: <path d="M3 5h12v6H3zM9 19v-6M13 17v-4M5 17v-4M17 14v5a2 2 0 1 1-2-2h2zM17 14l4-1" />,
+  speed: <path d="M4 16a8 8 0 1 1 16 0M12 16l4-5" />,
+  animate: <path d="M3 17c4 0 4-10 9-10s5 10 9 10M12 4v6" />,
+  sun: <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />,
+  moon: <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" />,
+  monitor: <path d="M3 5h18v11H3zM8 20h8M12 16v4" />,
+  film: <path d="M4 4h16v16H4zM8 4v16M16 4v16M4 9h4M4 15h4M16 9h4M16 15h4" />,
 };
 
 export function Icon({ name, size = 20 }: { name: keyof typeof PATHS | string; size?: number }) {
@@ -227,6 +246,30 @@ export function Modal(p: { title: string; onClose: () => void; children: ReactNo
   );
 }
 
+/** A collapsible inspector section, with an optional reset. */
+export function Section(p: { title: string; children: ReactNode; onReset?: () => void; closed?: boolean; /** Count up to open the section from elsewhere. */ reveal?: number }) {
+  const [shown, setOpen] = useState(!p.closed);
+  useEffect(() => {
+    if (p.reveal) setOpen(true);
+  }, [p.reveal]);
+  return (
+    <section className={`sect ${shown ? "open" : ""}`}>
+      <div className="sect-head">
+        <button type="button" className="sect-toggle" aria-expanded={shown} onClick={() => setOpen(!shown)}>
+          <Icon name={shown ? "chevron" : "chevronright"} size={14} />
+          {p.title}
+        </button>
+        {p.onReset && (
+          <button type="button" className="mini" title={`Reset ${p.title.toLowerCase()}`} aria-label={`Reset ${p.title.toLowerCase()}`} onClick={p.onReset}>
+            <Icon name="undo" size={14} />
+          </button>
+        )}
+      </div>
+      {shown && <div className="sect-body">{p.children}</div>}
+    </section>
+  );
+}
+
 /** The LahLah family mark (white disc, ember ring, ink glyph), as in LahLah Voice, with a play cue. */
 export function Mark({ size = 28 }: { size?: number }) {
   return (
@@ -243,9 +286,6 @@ export function Wordmark() {
     <span className="brand" title="LahLah Video, from the makers of LahLah Voice">
       <Mark size={26} />
       <span className="brand-name">LahLah Video</span>
-      <span className="badge-local" title="Edits and exports run on this computer">
-        Local
-      </span>
     </span>
   );
 }

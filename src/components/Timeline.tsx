@@ -1,14 +1,27 @@
 import { useEffect, useRef, useState } from "react";
 import { apply, clock, project, redo, seek, setUI, undo, useClock, useStore } from "../lib/store";
-import { Clip, Project, Track } from "../lib/types";
-import { addTrack, clamp, clipEnd, clipsOnTrack, fmtTime, mainTrack, moveClip, totalDuration, trackAccepts, transitionLength, trimClip, updateClip } from "../lib/project";
-import { addToTimeline, deleteSelected, duplicateSelected, freezeFrame, reverseClip, selectRelative, splitHere } from "../actions";
+import { Clip, Marker, MediaItem, Project, Track } from "../lib/types";
+import { addTrack, clamp, clipEnd, clipsOnTrack, fmtTime, mainTrack, isLocked, MARKER_COLORS, markersOf, moveClip, removeGaps, removeMarker, totalDuration, trackAccepts, transitionLength, trimClip, updateClip, updateMarker } from "../lib/project";
+import { copySelected, deleteSelected, duplicateSelected, freezeFrame, hasCopied, markHere, pasteCopied, pasteLook, placeAt, razorAt, reverseClip, separateAudio, splitHere, trimToPlayhead } from "../actions";
+import { useWave } from "../lib/wave";
+import { timecode } from "./Preview";
 import { Btn, Icon } from "./ui";
 import { modKey } from "../lib/platform";
 
-const HEAD_W = 172;
+const HEAD_W = 196;
 const TRACK_H: Record<Track["type"], number> = { main: 64, overlay: 44, text: 34, caption: 34, audio: 40 };
-const TYPE_ICON: Record<Track["type"], string> = { main: "media", overlay: "sticker", text: "text", caption: "captions", audio: "music" };
+/** V1 is the main track, V2 and up sit above it; text, captions and audio count down the list. */
+function trackBadges(tracks: Track[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const over = tracks.filter((t) => t.type === "overlay");
+  over.forEach((t, i) => out.set(t.id, `V${over.length - i + 1}`));
+  const n = { text: 0, caption: 0, audio: 0 };
+  for (const t of tracks) {
+    if (t.type === "main") out.set(t.id, "V1");
+    else if (t.type !== "overlay") out.set(t.id, `${{ text: "T", caption: "C", audio: "A" }[t.type]}${++n[t.type]}`);
+  }
+  return out;
+}
 
 interface DragState {
   id: string;
@@ -23,6 +36,7 @@ interface DragState {
 function snapPoints(p: Project, exceptId: string, t: number): number[] {
   const pts = [0, t];
   for (const c of p.clips) if (c.id !== exceptId) pts.push(c.start, clipEnd(c));
+  for (const m of p.markers ?? []) pts.push(m.t);
   return pts;
 }
 
@@ -70,7 +84,12 @@ export function Timeline() {
   const startDrag = (e: React.PointerEvent, c: Clip, mode: DragState["mode"]) => {
     e.stopPropagation();
     if (e.button !== 0) return;
+    if (ui.tool === "razor") {
+      razorAt(c.id, timeAt(e.clientX));
+      return;
+    }
     setUI({ selectedId: c.id });
+    if (isLocked(p, c)) return;
     const st: DragState = { id: c.id, mode, x0: e.clientX, y0: e.clientY, dt: 0, trackId: c.trackId, moved: false };
     setDrag(st);
     const move = (ev: PointerEvent) => {
@@ -97,7 +116,7 @@ export function Timeline() {
         const el = document.elementFromPoint(ev.clientX, ev.clientY)?.closest("[data-track]") as HTMLElement | null;
         const tid = el?.dataset.track;
         const tr = proj.tracks.find((x) => x.id === tid);
-        if (tr && trackAccepts(tr.type, clip.type)) trackId = tr.id;
+        if (tr && !tr.locked && trackAccepts(tr.type, clip.type)) trackId = tr.id;
       }
       setDrag({ ...d, dt, trackId, moved: d.moved || Math.abs(ev.clientX - d.x0) > 3 || Math.abs(ev.clientY - d.y0) > 3 });
     };
@@ -128,11 +147,7 @@ export function Timeline() {
     if (!id) return;
     e.preventDefault();
     e.stopPropagation();
-    const m = p.media.find((x) => x.id === id);
-    if (!m) return;
-    const want = m.kind === "audio" ? "audio" : "video";
-    const ok = trackAccepts(track.type, want === "audio" ? "audio" : m.kind === "image" ? "image" : "video");
-    addToTimeline(id, ok ? track.id : undefined, timeAt(e.clientX));
+    placeAt(id, timeAt(e.clientX), track.id);
   };
 
   const ticks: number[] = [];
@@ -141,7 +156,8 @@ export function Timeline() {
 
   const sel = p.clips.find((c) => c.id === ui.selectedId);
   const videoSel = sel && sel.type === "video" ? sel : null;
-  const [selMenu, setSelMenu] = useState(false);
+  const [flag, setFlag] = useState<{ x: number; y: number; id: string } | null>(null);
+  const badges = trackBadges(p.tracks);
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const [axisX, setAxisX] = useState<number | null>(null);
@@ -152,57 +168,62 @@ export function Timeline() {
   return (
     <div className="timeline panel">
       <div className="tl-toolbar" data-coach="timeline">
-        <div className="file-menu">
-          <Btn icon="pointer" label="▾" tip="Select" kind="ghost" active onClick={() => setSelMenu(!selMenu)} />
-          {selMenu && (
-            <ul role="menu" onMouseLeave={() => setSelMenu(false)}>
-              <li><button type="button" onClick={() => (setSelMenu(false), setUI({ selectedId: null }))}>Select nothing <small>Esc</small></button></li>
-              <li><button type="button" onClick={() => (setSelMenu(false), selectRelative("prev"))}>Previous clip</button></li>
-              <li><button type="button" onClick={() => (setSelMenu(false), selectRelative("next"))}>Next clip</button></li>
-            </ul>
-          )}
+        <div className="tl-group">
+          <Btn icon="undo" tip={`Undo (${modKey}+Z)`} kind="ghost" onClick={undo} disabled={!canUndo} />
+          <Btn icon="redo" tip={`Redo (${modKey}+Shift+Z)`} kind="ghost" onClick={redo} disabled={!canRedo} />
+          <button type="button" className="ask-pill" onClick={() => setUI({ commandOpen: true })} title={`Type or say a command (${modKey}+K)`}>
+            <Icon name="mic" size={14} />
+            <span>Command</span>
+          </button>
         </div>
-        <Btn icon="undo" tip={`Undo (${modKey}+Z)`} kind="ghost" onClick={undo} disabled={!canUndo} />
-        <Btn icon="redo" tip={`Redo (${modKey}+Shift+Z)`} kind="ghost" onClick={redo} disabled={!canRedo} />
-        <span className="tl-sep" />
-        <Btn icon="split" tip="Split at the playhead (S)" kind="ghost" onClick={() => splitHere()} />
-        <Btn icon="trash" tip="Delete (Delete). Shift+Delete also closes the gap" kind="ghost" onClick={() => deleteSelected(false)} disabled={!sel} />
-        <Btn icon="freeze" tip="Freeze: hold the frame under the playhead for 2 seconds" kind="ghost" onClick={() => void freezeFrame()} />
-        <Btn icon="reverse" tip="Reverse: play the selected video clip backwards" kind="ghost" disabled={!videoSel} onClick={() => void reverseClip()} />
-        <Btn icon="mirror" tip="Mirror (flip left to right)" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, flipH: !c.transform.flipH } })))} />
-        <Btn icon="rotate" tip="Rotate 90°" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, rotation: (c.transform.rotation + 90) % 360 } })))} />
-        <Btn icon="crop" tip="Crop (opens Video › Crop in Details)" kind="ghost" disabled={!mediaSel} onClick={() => setUI({ inspectorTab: "video", inspectorSection: "crop" })} />
-        <span className="tl-grow" />
-        <Btn icon="plus" tip="Add an overlay track (picture-in-picture)" kind="ghost" onClick={() => apply((q) => addTrack(q, "overlay"))} />
-        <Btn icon="music" tip="Add an audio track" kind="ghost" onClick={() => apply((q) => addTrack(q, "audio"))} />
-        <span className="tl-sep" />
-        <Btn icon="media" tip="Main track magnet: clips on the main track always sit end to end" kind="ghost" active disabled />
-        <Btn icon="magnet" tip={ui.snapping ? "Snapping on" : "Snapping off"} kind="ghost" active={ui.snapping} onClick={() => setUI({ snapping: !ui.snapping })} />
-        <Btn icon="axis" tip={ui.previewAxis ? "Preview axis on: hover the timeline to preview" : "Preview axis: hover the timeline to preview"} kind="ghost" active={ui.previewAxis} onClick={() => setUI({ previewAxis: !ui.previewAxis })} />
-        <Btn icon="zoomout" tip="Zoom out (-)" onClick={() => setUI({ zoom: clamp(zoom / 1.5, 8, 400) })} kind="ghost" />
-        <input className="tl-zoom" type="range" min={8} max={400} value={zoom} onChange={(e) => setUI({ zoom: Number(e.target.value) })} title="Timeline zoom" />
-        <Btn icon="zoomin" tip="Zoom in (+)" onClick={() => setUI({ zoom: clamp(zoom * 1.5, 8, 400) })} kind="ghost" />
-        <button
-          type="button"
-          className="btn ghost"
-          title="Fit the whole video in view"
-          onClick={() => {
-            const w = (scroller.current?.clientWidth ?? 1000) - HEAD_W - 40;
-            setUI({ zoom: clamp(w / Math.max(5, total), 8, 400) });
-          }}
-        >
-          Fit
-        </button>
+        <div className="tl-group mid">
+          <Btn icon="pointer" tip="Select and move (V)" kind="ghost" active={ui.tool === "select"} onClick={() => setUI({ tool: "select" })} />
+          <Btn icon="razor" tip="Razor: click a clip to cut it there (B)" kind="ghost" active={ui.tool === "razor"} onClick={() => setUI({ tool: "razor" })} />
+          <span className="tl-sep" />
+          <Btn icon="split" tip="Split at the playhead (S)" kind="ghost" onClick={() => splitHere()} />
+          <Btn icon="trimleft" tip="Delete everything left of the playhead in this clip (Q)" kind="ghost" onClick={() => trimToPlayhead("left")} />
+          <Btn icon="trimright" tip="Delete everything right of the playhead in this clip (W)" kind="ghost" onClick={() => trimToPlayhead("right")} />
+          <Btn icon="trash" tip="Delete (Delete). Shift+Delete also closes the gap" kind="ghost" onClick={() => deleteSelected(false)} disabled={!sel} />
+          <span className="tl-sep" />
+          <Btn icon="marker" tip="Add or remove a marker at the playhead (M)" kind="ghost" onClick={markHere} />
+          <Btn icon="freeze" className="opt" tip="Freeze: hold the frame under the playhead for 2 seconds" kind="ghost" onClick={() => void freezeFrame()} />
+          <Btn icon="reverse" className="opt" tip="Reverse: play the selected video clip backwards" kind="ghost" disabled={!videoSel} onClick={() => void reverseClip()} />
+          <Btn icon="mirror" className="opt" tip="Mirror (flip left to right)" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, flipH: !c.transform.flipH } })))} />
+          <Btn icon="rotate" className="opt" tip="Rotate 90°" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, rotation: (c.transform.rotation + 90) % 360 } })))} />
+          <Btn icon="crop" className="opt" tip="Crop (opens the Inspector)" kind="ghost" disabled={!mediaSel} onClick={() => setUI({ compact: false, mixerOpen: false, inspectorTab: "video", inspectorSection: "crop" })} />
+          <Btn icon="detach" className="opt" tip="Separate the sound from the selected video clip" kind="ghost" disabled={!videoSel} onClick={separateAudio} />
+        </div>
+        <div className="tl-group end">
+          <Btn icon="plus" className="opt" tip="Add an overlay track (picture-in-picture)" kind="ghost" onClick={() => apply((q) => addTrack(q, "overlay"))} />
+          <Btn icon="music" className="opt" tip="Add an audio track" kind="ghost" onClick={() => apply((q) => addTrack(q, "audio"))} />
+          <span className="tl-sep opt" />
+          <Btn icon="magnet" tip={ui.snapping ? "Snapping is on (N)" : "Snapping is off (N)"} kind="ghost" active={ui.snapping} onClick={() => setUI({ snapping: !ui.snapping })} />
+          <Btn icon="axis" className="opt" tip={ui.previewAxis ? "Hover preview is on" : "Hover the timeline to preview"} kind="ghost" active={ui.previewAxis} onClick={() => setUI({ previewAxis: !ui.previewAxis })} />
+          <Btn icon="zoomout" tip="Zoom out (-)" onClick={() => setUI({ zoom: clamp(zoom / 1.5, 8, 400) })} kind="ghost" />
+          <input className="tl-zoom" type="range" min={8} max={400} value={zoom} onChange={(e) => setUI({ zoom: Number(e.target.value) })} title="Timeline zoom" aria-label="Timeline zoom" />
+          <Btn icon="zoomin" tip="Zoom in (+)" onClick={() => setUI({ zoom: clamp(zoom * 1.5, 8, 400) })} kind="ghost" />
+          <button
+            type="button"
+            className="btn ghost"
+            title="Fit the whole video in view"
+            onClick={() => {
+              const w = (scroller.current?.clientWidth ?? 1000) - HEAD_W - 40;
+              setUI({ zoom: clamp(w / Math.max(5, total), 8, 400) });
+            }}
+          >
+            Fit
+          </button>
+        </div>
       </div>
       {p.clips.length === 0 ? (
         <div className="tl-empty" data-track={mainTrack(p).id}>
           <Icon name="media" size={26} />
-          <b>Drag media here to start your edit</b>
-          <span>Or click + on a media card, or open Claude's lahlah-edit.json</span>
+          <b>Drag a video here to start</b>
+          <span>Drop an MP4 from your computer, or click + on a media card</span>
         </div>
       ) : (
       <div
-        className="tl-scroll"
+        className={`tl-scroll ${ui.tool}`}
         ref={scroller}
         onWheel={onWheel}
         onPointerMove={(e) => {
@@ -220,52 +241,140 @@ export function Timeline() {
           setMenu({ x: e.clientX, y: e.clientY, id: el.dataset.clip! });
         }}
       >
-        <div className="tl-inner" style={{ width: width + HEAD_W }}>
+        <div className="tl-inner" style={{ width: width + HEAD_W, ["--head-w" as string]: `${HEAD_W}px` }}>
           <div className="tl-ruler" onPointerDown={scrub} style={{ paddingLeft: HEAD_W }}>
-            <div className="tl-ruler-head" style={{ width: HEAD_W }} />
+            <div className="tl-ruler-head" style={{ width: HEAD_W }} onPointerDown={(e) => e.stopPropagation()}>
+              <BigTime fps={p.fps} />
+            </div>
             {ticks.map((s) => (
               <span key={s} className="tick" style={{ left: HEAD_W + s * zoom }}>
                 {Number.isInteger(s) && s % (step >= 5 ? step : step < 1 ? 1 : step) === 0 ? fmtTime(s) : ""}
               </span>
             ))}
+            {markersOf(p).map((m) => (
+              <button
+                type="button"
+                key={m.id}
+                className="tl-flag"
+                style={{ left: HEAD_W + m.t * zoom, color: m.color }}
+                title={`${m.label || "Marker"} at ${fmtTime(m.t)}. Click to name or recolour it.`}
+                aria-label={`${m.label || "Marker"} at ${fmtTime(m.t)}`}
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={(e) => {
+                  seek(m.t);
+                  setFlag({ x: e.clientX, y: e.clientY, id: m.id });
+                }}
+              >
+                <i />
+                {m.label && <span>{m.label}</span>}
+              </button>
+            ))}
           </div>
           {p.tracks.map((track) => (
-            <TrackRow key={track.id} p={p} track={track} zoom={zoom} drag={drag} selectedId={ui.selectedId} startDrag={startDrag} onDrop={onDrop} onBackground={(e) => (setUI({ selectedId: null }), scrub(e))} />
+            <TrackRow key={track.id} badge={badges.get(track.id)!} p={p} track={track} zoom={zoom} drag={drag} selectedId={ui.selectedId} startDrag={startDrag} onDrop={onDrop} onBackground={(e) => (setUI({ selectedId: null }), scrub(e))} />
           ))}
           <Playhead zoom={zoom} scroller={scroller} onScrub={scrub} />
           {axisX !== null && ui.previewAxis && <div className="tl-axis" style={{ left: axisX }} />}
         </div>
       </div>
       )}
-      {menu && (
-        <ul className="ctx-menu" style={{ left: menu.x, top: menu.y }} onMouseLeave={() => setMenu(null)} role="menu">
-          {[
-            ["Split at playhead", () => splitHere()],
-            ["Duplicate", duplicateSelected],
-            ["Freeze frame", () => void freezeFrame()],
-            ["Reverse", () => void reverseClip()],
-            ["Delete", () => deleteSelected(false)],
-            ["Ripple delete (close gap)", () => deleteSelected(true)],
-          ].map(([label, fn]) => (
-            <li key={label as string}>
-              <button type="button" onClick={() => (setMenu(null), (fn as () => void)())}>
-                {label as string}
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <button type="button" className="ask-pill" onClick={() => setUI({ commandOpen: true })} title={`Type or say a command (${modKey}+K)`}>
-        <Icon name="spark" size={16} />
-        Ask LahLah
-        <Icon name="mic" size={15} />
-      </button>
+      {menu && <ClipMenu p={p} at={menu} onClose={() => setMenu(null)} />}
+      {flag && <MarkerEditor at={flag} m={p.markers?.find((m) => m.id === flag.id)} onClose={() => setFlag(null)} />}
     </div>
   );
 }
 
+function useDismiss(onClose: () => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close.current();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && close.current();
+    window.addEventListener("pointerdown", off, true);
+    window.addEventListener("keydown", esc);
+    return () => {
+      window.removeEventListener("pointerdown", off, true);
+      window.removeEventListener("keydown", esc);
+    };
+  }, []);
+  return ref;
+}
+
+function ClipMenu({ p, at, onClose }: { p: Project; at: { x: number; y: number; id: string }; onClose: () => void }) {
+  const ref = useDismiss(onClose);
+  const c = p.clips.find((x) => x.id === at.id);
+  if (!c) return null;
+  const main = c.trackId === mainTrack(p).id;
+  const items: ([string, string, () => void] | null)[] = [
+    ["Split at playhead", "S", () => splitHere()],
+    ["Trim left of playhead", "Q", () => trimToPlayhead("left")],
+    ["Trim right of playhead", "W", () => trimToPlayhead("right")],
+    null,
+    ["Copy", `${modKey} C`, copySelected],
+    ...(hasCopied() ? ([["Paste at playhead", `${modKey} V`, pasteCopied], ["Paste look only", `${modKey} ⇧ V`, pasteLook]] as [string, string, () => void][]) : []),
+    ["Duplicate", `${modKey} D`, duplicateSelected],
+    null,
+    ...(c.type === "video" ? ([["Separate sound", "", separateAudio], ["Reverse", "", () => void reverseClip()]] as [string, string, () => void][]) : []),
+    ["Freeze frame", "", () => void freezeFrame()],
+    ...(main || isLocked(p, c) ? [] : ([["Close gaps on this track", "", () => apply((q) => removeGaps(q, c.trackId))]] as [string, string, () => void][])),
+    null,
+    ["Delete", "⌫", () => deleteSelected(false)],
+    ...(main ? [] : ([["Delete and close the gap", "⇧ ⌫", () => deleteSelected(true)]] as [string, string, () => void][])),
+  ];
+  // Opens upwards near the bottom of the window, where the timeline is.
+  const up = at.y > window.innerHeight - 380;
+  return (
+    <div ref={ref} className="ctx-menu" role="menu" style={{ left: Math.min(at.x, window.innerWidth - 250), ...(up ? { bottom: window.innerHeight - at.y } : { top: at.y }) }}>
+      {items.map((it, i) =>
+        it ? (
+          <button type="button" role="menuitem" key={it[0]} onClick={() => (onClose(), it[2]())}>
+            {it[0]}
+            {it[1] && <small>{it[1]}</small>}
+          </button>
+        ) : (
+          <hr key={i} />
+        ),
+      )}
+    </div>
+  );
+}
+
+function MarkerEditor({ at, m, onClose }: { at: { x: number; y: number }; m?: Marker; onClose: () => void }) {
+  const ref = useDismiss(onClose);
+  if (!m) return null;
+  return (
+    <div ref={ref} className="ctx-menu flag-edit" role="dialog" aria-label="Marker" style={{ left: Math.min(at.x, window.innerWidth - 250), top: at.y + 12 }}>
+      <input className="text-field" autoFocus value={m.label ?? ""} placeholder="Name this marker" onChange={(e) => apply((q) => updateMarker(q, m.id, { label: e.target.value || undefined }), `mk-${m.id}`)} onKeyDown={(e) => e.key === "Enter" && onClose()} />
+      <div className="row">
+        {MARKER_COLORS.map((col) => (
+          <button type="button" key={col} className={`dot ${m.color === col ? "on" : ""}`} style={{ background: col }} aria-label={`Colour ${col}`} onClick={() => apply((q) => updateMarker(q, m.id, { color: col }))} />
+        ))}
+        <span className="tl-grow" />
+        <Btn icon="trash" kind="ghost" tip="Delete marker" onClick={() => (onClose(), apply((q) => removeMarker(q, m.id)))} />
+      </div>
+    </div>
+  );
+}
+
+/** The large time readout in the corner of the timeline. */
+function BigTime({ fps }: { fps: number }) {
+  const t = useClock((c) => c.t);
+  return <b className="big-time">{timecode(t, fps)}</b>;
+}
+
+/** The sound's real shape, stretched to the clip's zoom, speed and trim. */
+function Wave({ c, m, zoom, shift }: { c: Clip; m?: MediaItem; zoom: number; shift: number }) {
+  const url = useWave(m);
+  if (!url || !m) return null;
+  const px = zoom / c.speed;
+  const mask = `url("${url}") ${-(c.inPoint * px + shift * zoom)}px 50% / ${m.duration * px}px 100% no-repeat`;
+  return <div className="wave" style={{ mask, WebkitMask: mask }} />;
+}
+
 function TrackRow({
   p,
+  badge,
   track,
   zoom,
   drag,
@@ -275,6 +384,7 @@ function TrackRow({
   onBackground,
 }: {
   p: Project;
+  badge: string;
   track: Track;
   zoom: number;
   drag: DragState | null;
@@ -286,15 +396,19 @@ function TrackRow({
   const clips = clipsOnTrack(p, track.id);
   const ghosts = drag && drag.mode === "move" && drag.trackId === track.id ? p.clips.filter((c) => c.id === drag.id && c.trackId !== track.id) : [];
   const h = TRACK_H[track.type];
-  const toggle = (k: "muted" | "hidden") => apply((q) => ({ ...q, tracks: q.tracks.map((x) => (x.id === track.id ? { ...x, [k]: !x[k] } : x)) }));
+  const toggle = (k: "muted" | "hidden" | "locked") => apply((q) => ({ ...q, tracks: q.tracks.map((x) => (x.id === track.id ? { ...x, [k]: !x[k] } : x)) }));
   const main = track.type === "main";
   return (
-    <div className={`tl-track ${track.type} ${track.hidden ? "hidden" : ""}`} style={{ height: h }}>
+    <div className={`tl-track ${track.type} ${track.hidden ? "hidden" : ""} ${track.locked ? "locked" : ""}`} style={{ height: h }}>
       <div className="tl-head" style={{ width: HEAD_W }}>
-        {main ? <CoverTile p={p} /> : <Icon name={TYPE_ICON[track.type]} size={15} />}
+        <span className="tl-badge">{badge}</span>
+        {main && <CoverTile p={p} />}
         <span className="tl-name" title={track.name}>
           {track.name}
         </span>
+        <button type="button" className={`mini ${track.locked ? "on" : ""}`} title={track.locked ? "Unlock track" : "Lock track, so nothing on it can change"} aria-pressed={!!track.locked} onClick={() => toggle("locked")}>
+          <Icon name={track.locked ? "lock" : "unlock"} size={14} />
+        </button>
         {track.type !== "audio" && (
           <button type="button" className="mini" title={track.hidden ? "Show track" : "Hide track"} onClick={() => toggle("hidden")}>
             <Icon name={track.hidden ? "eyeoff" : "eye"} size={14} />
@@ -349,7 +463,7 @@ function TrackRow({
                 {c.speed !== 1 && <em className="speed-tag">{c.speed}x</em>}
                 {(c.keyframes?.length ?? 0) > 0 && <em className="kf-tag">◆</em>}
               </span>
-              {c.type === "audio" && <div className="wave" />}
+              {c.type === "audio" && <Wave c={c} m={m} zoom={zoom} shift={isDrag && drag?.mode === "start" ? drag.dt : 0} />}
               <div className="tl-handle r" onPointerDown={(e) => startDrag(e, c, "end")} title="Drag to trim the end" />
               {main && prev && (
                 <button
@@ -360,7 +474,7 @@ function TrackRow({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setUI({ selectedId: c.id, leftTab: "transitions" });
+                    setUI({ selectedId: c.id, compact: false, mixerOpen: false, inspectorTab: "transition" });
                   }}
                 >
                   <Icon name="transition" size={13} />
@@ -421,7 +535,7 @@ function hintFor(t: Track): string {
     case "overlay":
       return "Overlay: picture-in-picture, logos and stickers";
     case "text":
-      return "Text: titles and labels (Text tab)";
+      return "Text: titles and labels";
     case "caption":
       return "Captions: subtitles, SRT import or auto-captions";
     case "audio":

@@ -3,9 +3,9 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
-import { atempoChain, buildFfmpegArgs, kfExpr, outputSize, parseProbe, parseProgress } from "./ffmpeg";
-import { addMediaToTimeline, addSticker, addText, newProject, setSpeed, setTransition, updateClip, addCaption } from "../lib/project";
-import { MediaItem, Project } from "../lib/types";
+import { adjustFilters, atempoChain, buildFfmpegArgs, kfExpr, outputSize, parseProbe, parseProgress } from "./ffmpeg";
+import { addMediaToTimeline, addSticker, addText, newProject, setSpeed, setTransition, updateClip, addCaption, detachAudio } from "../lib/project";
+import { MediaItem, Project, TRANSITIONS } from "../lib/types";
 
 function sampleProject(dir: string): { p: Project; rasters: Record<string, { path: string; w: number; h: number }> } {
   let p = newProject("Test", "9:16");
@@ -138,5 +138,47 @@ describe("ffmpeg builder", () => {
     const snap = buildFfmpegArgs({ project: p, opts: { width: 270, height: 480, fps: 30, output: png }, rasters, pathOf: (m) => m.path!, snapshotAt: 2.5 });
     execFileSync(bin!, snap.args, { stdio: "pipe" });
     expect(existsSync(png)).toBe(true);
+  }, 180_000);
+
+  it("adds the picture effects, and scales blur with the output size", () => {
+    const c = sampleProject("/x").p.clips[0];
+    const f = adjustFilters({ ...c.adjust, blur: 0.5, sharpen: 1, grain: 0.5, hue: 30, invert: true }, 0.5).join(",");
+    expect(f).toContain("hue=h=30");
+    expect(f).toContain("negate");
+    expect(f).toContain("unsharp=5:5:2");
+    expect(f).toContain("gblur=sigma=10");
+    expect(f).toContain("noise=alls=20");
+  });
+
+  it("multiplies the mixer level into each clip, and drops silent tracks", () => {
+    const { p, rasters } = sampleProject("/x");
+    const args = (volume: number) => buildFfmpegArgs({ project: { ...p, tracks: p.tracks.map((t) => (t.id === "t_music" ? { ...t, volume } : t)) }, opts: { width: 540, height: 960, fps: 30, output: "o.mp4" }, rasters, pathOf: (m) => m.path! }).args.join(" ");
+    expect(args(0.5)).toContain("volume=0.3");
+    expect(args(0)).not.toContain("volume=0.6");
+  });
+
+  it.skipIf(!bin)("renders every transition, every effect and separated sound with a real ffmpeg", () => {
+    const dir = join(tmpdir(), "lahlah-export-test");
+    let { p } = sampleProject(dir);
+    const [v1, v2] = p.media;
+    p = { ...newProject("All", "9:16"), media: p.media };
+    TRANSITIONS.forEach((t, i) => {
+      const r = addMediaToTimeline(p, i % 2 ? v2 : v1);
+      p = updateClip(r.project, r.clip.id, { duration: 1 });
+      if (i) p = setTransition(p, r.clip.id, t, 0.3);
+    });
+    const first = p.clips[0].id;
+    p = updateClip(p, first, (c) => ({ adjust: { ...c.adjust, blur: 0.4, sharpen: 0.5, grain: 0.5, hue: 40, invert: true } }));
+    p = detachAudio(p, first).project;
+    const out = join(dir, "all.mp4");
+    const { args, duration } = buildFfmpegArgs({ project: p, opts: { width: 270, height: 480, fps: 30, output: out, preset: "ultrafast" }, rasters: {}, pathOf: (m) => m.path! });
+    execFileSync(bin!, args, { stdio: "pipe", maxBuffer: 64 * 1024 * 1024 });
+    let info = "";
+    try {
+      execFileSync(bin!, ["-hide_banner", "-i", out], { stdio: "pipe" });
+    } catch (e: any) {
+      info = String(e.stderr);
+    }
+    expect(Math.abs((parseProbe(info).duration ?? 0) - duration)).toBeLessThan(0.2);
   }, 180_000);
 });

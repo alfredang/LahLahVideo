@@ -3,17 +3,24 @@ import { saveProject } from "../actions";
 import { apply, setUI, useStore } from "../lib/store";
 import { modKey } from "../lib/platform";
 import { FILE_MENU } from "../lib/menu";
+import { setTheme, ThemePref, useTheme } from "../lib/theme";
+import { ASSET_GROUPS, groupOf } from "./LeftPanel";
 import { Btn, Icon, Wordmark } from "./ui";
 
-function FileMenu() {
-  const [open, setOpen] = useState(false);
+function useClickAway(open: boolean, close: () => void) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!open) return;
-    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close();
     window.addEventListener("mousedown", off);
     return () => window.removeEventListener("mousedown", off);
   }, [open]);
+  return ref;
+}
+
+function FileMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useClickAway(open, () => setOpen(false));
   return (
     <div className="file-menu" ref={ref}>
       <button type="button" className="btn ghost menu-btn" onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title="New, open, save, import, export">
@@ -40,28 +47,81 @@ function FileMenu() {
   );
 }
 
-/** Top bar: wordmark and File, then "Auto saved" + project name in the middle, then layout, help, settings and Export. */
+export const THEMES: { id: ThemePref; label: string; icon: string }[] = [
+  { id: "light", label: "Light", icon: "sun" },
+  { id: "dark", label: "Dark", icon: "moon" },
+  { id: "system", label: "System", icon: "monitor" },
+];
+
+function ThemeMenu() {
+  const [open, setOpen] = useState(false);
+  const ref = useClickAway(open, () => setOpen(false));
+  const theme = useTheme();
+  return (
+    <div className="file-menu" ref={ref}>
+      <Btn icon={THEMES.find((t) => t.id === theme)!.icon} tip="Theme: light, dark or system" kind="ghost" onClick={() => setOpen(!open)} />
+      {open && (
+        <ul role="menu" className="right small">
+          {THEMES.map((t) => (
+            <li key={t.id}>
+              <button type="button" role="menuitemradio" aria-checked={theme === t.id} onClick={() => (setOpen(false), setTheme(t.id))}>
+                <span className="with-icon">
+                  <Icon name={t.icon} size={16} /> {t.label}
+                </span>
+                {theme === t.id && <Icon name="check" size={16} />}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+/** Top bar: File and the asset panels on the left, the video's name in the middle, panels and Export on the right. */
 export function Header() {
   const p = useStore((s) => s.project);
-  const dirty = useStore((s) => s.ui.dirty);
-  const saved = useStore((s) => s.ui.lastAutoSave);
-  const compact = useStore((s) => s.ui.compact);
+  const ui = useStore((s) => s.ui);
+  const group = groupOf(ui.leftTab).id;
+  const saved = ui.lastAutoSave;
+  const right = (which: "mixer" | "inspector") => {
+    const on = !ui.compact && ui.mixerOpen === (which === "mixer");
+    setUI(on ? { compact: true } : { compact: false, mixerOpen: which === "mixer" });
+  };
   return (
     <header className="header">
       <Wordmark />
       <FileMenu />
+      <nav className="top-tabs" aria-label="Asset panels">
+        {ASSET_GROUPS.map((g) => {
+          const on = ui.leftOpen && group === g.id;
+          return (
+            <button type="button" key={g.id} className={on ? "on" : ""} aria-pressed={on} title={on ? `Hide ${g.label}` : g.tip} data-coach={g.id === "media" ? "media" : undefined} onClick={() => setUI(on ? { leftOpen: false } : { leftTab: group === g.id ? ui.leftTab : g.id })}>
+              <Icon name={g.icon} size={17} />
+              <span>{g.label}</span>
+            </button>
+          );
+        })}
+      </nav>
       <div className="header-mid">
-        <span className="autosaved" title="LahLah keeps a copy of your edit as you work">
-          {saved ? `Auto saved: ${new Date(saved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false })}` : dirty ? "Not saved yet" : ""}
-        </span>
         <input className="proj-name" value={p.name} aria-label="Video name" title="Rename your video" onChange={(e) => apply((q) => ({ ...q, name: e.target.value }), "name")} />
-        <Btn icon="save" tip={`Save project (${modKey}+S)`} onClick={() => saveProject()} kind="ghost" className={dirty ? "dirty" : ""} />
+        <Btn icon="save" tip={`Save project (${modKey}+S). ${saved ? `Auto-saved at ${new Date(saved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "LahLah keeps a copy as you work"}`} onClick={() => saveProject()} kind="ghost" className={ui.dirty ? "dirty" : ""} />
       </div>
       <div className="header-actions">
-        <Btn icon="layout" tip={compact ? "Show the Details panel" : "Bigger player: hide the Details panel"} onClick={() => setUI({ compact: !compact })} kind="ghost" active={compact} />
+        <nav className="top-tabs" aria-label="Side panels">
+          <button type="button" className={!ui.compact && ui.mixerOpen ? "on" : ""} aria-pressed={!ui.compact && ui.mixerOpen} title="Mixer: the loudness of each track" onClick={() => right("mixer")}>
+            <Icon name="mixer" size={17} />
+            <span>Mixer</span>
+          </button>
+          <button type="button" className={!ui.compact && !ui.mixerOpen ? "on" : ""} aria-pressed={!ui.compact && !ui.mixerOpen} title="Inspector: change the selected clip" onClick={() => right("inspector")}>
+            <Icon name="inspector" size={17} />
+            <span>Inspector</span>
+          </button>
+        </nav>
+        <ThemeMenu />
         <Btn icon="keyboard" tip="Keyboard shortcuts, voice commands and About (?)" onClick={() => setUI({ helpOpen: true })} kind="ghost" />
-        <Btn icon="gear" tip="Settings and API key" onClick={() => setUI({ settingsOpen: true })} kind="ghost" />
-        <Btn icon="export" label="Export" kind="cta" big tip={`Export an MP4 for TikTok or YouTube (${modKey}+E)`} onClick={() => setUI({ exportOpen: true })} className="export-btn" />
+        <Btn icon="gear" tip="Settings: theme, accounts and API" onClick={() => setUI({ settingsOpen: true })} kind="ghost" />
+        <Btn icon="export" label="Export" kind="cta" tip={`Download an MP4 or upload to YouTube, TikTok or Instagram (${modKey}+E)`} onClick={() => setUI({ exportOpen: true })} className="export-btn" />
       </div>
     </header>
   );
