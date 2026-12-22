@@ -26,7 +26,11 @@
       "csp": null,
       "assetProtocol": {
         "enable": true,
-        "scope": ["**", "$HOME/**", "$APPCACHE/**", "$APPDATA/**", "$VIDEO/**", "$DOCUMENT/**", "$DOWNLOAD/**", "$DESKTOP/**"]
+        "scope": {
+          "allow": ["**", "$HOME/**", "$APPCACHE/**", "$APPDATA/**", "$VIDEO/**", "$DOCUMENT/**", "$DOWNLOAD/**", "$DESKTOP/**"],
+          "deny": ["$HOME/.ssh/**", "$HOME/.gnupg/**", "$HOME/.aws/**", "$HOME/.codex/**", "$HOME/.claude/**"],
+          "requireLiteralLeadingDot": false
+        }
       }
     }
   },
