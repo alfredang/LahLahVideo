@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="docs/icon.png" width="112" alt="LahLah Video icon: a play button in an ember ring, beside timeline clips" />
+<img src="docs/icon.png" width="112" alt="LahLah Video icon: a video camera in an ember ring" />
 
 # LahLah Video
 

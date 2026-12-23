@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 // Renders the LahLah Video icon in the LahLah family style (same paper, white disc and ember ring
-// as LahLah Voice's scripts/make_icon.swift): a single play button in the ring, centred.
+// as LahLah Voice's scripts/make_icon.swift): a video camera in the ring, centred.
 // Usage: swift scripts/make_icon.swift <output.png> [--rounded]
 // App Store icons must be opaque and square. The macOS icon gets its own rounded shape.
 
@@ -67,17 +67,21 @@ context.setLineWidth(52)
 context.addArc(center: ringCentre, radius: ringRadius - 26, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.strokePath()
 
-// The play button, optically centred (its centroid sits just right of the disc's centre).
+// The video camera: a rounded body and a lens wedge, centred together.
 context.setFillColor(ink)
 context.setStrokeColor(ink)
-context.setLineWidth(40)
+let body = CGRect(x: ringCentre.x - 203, y: ringCentre.y - 128, width: 268, height: 256)
+context.addPath(CGPath(roundedRect: body, cornerWidth: 52, cornerHeight: 52, transform: nil))
+context.fillPath()
+context.setLineWidth(30)
 context.setLineJoin(.round)
-let play = CGMutablePath()
-play.move(to: CGPoint(x: ringCentre.x - 80, y: ringCentre.y + 141))
-play.addLine(to: CGPoint(x: ringCentre.x - 80, y: ringCentre.y - 141))
-play.addLine(to: CGPoint(x: ringCentre.x + 147, y: ringCentre.y))
-play.closeSubpath()
-context.addPath(play)
+let lens = CGMutablePath()
+lens.move(to: CGPoint(x: ringCentre.x + 108, y: ringCentre.y + 36))
+lens.addLine(to: CGPoint(x: ringCentre.x + 188, y: ringCentre.y + 100))
+lens.addLine(to: CGPoint(x: ringCentre.x + 188, y: ringCentre.y - 100))
+lens.addLine(to: CGPoint(x: ringCentre.x + 108, y: ringCentre.y - 36))
+lens.closeSubpath()
+context.addPath(lens)
 context.drawPath(using: .fillStroke)
 
 let image = context.makeImage()!
