@@ -3,9 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Renders the LahLah Video icon in the LahLah family style (same grid, paper, white disc and
-// ember ring as LahLah Voice's scripts/make_icon.swift): a play button in the ring and timeline
-// clips where LahLah Voice has its sound wave.
+// Renders the LahLah Video icon in the LahLah family style (same paper, white disc and ember ring
+// as LahLah Voice's scripts/make_icon.swift): a single play button in the ring, centred.
 // Usage: swift scripts/make_icon.swift <output.png> [--rounded]
 // App Store icons must be opaque and square. The macOS icon gets its own rounded shape.
 
@@ -51,12 +50,12 @@ if rounded {
     context.translateBy(x: -side / 2, y: -side / 2)
 }
 
-let ringCentre = CGPoint(x: 322, y: 512)
-let ringRadius: CGFloat = 222
+let ringCentre = CGPoint(x: 512, y: 512)
+let ringRadius: CGFloat = 340
 
 // The white disc, with a soft shadow.
 context.saveGState()
-context.setShadow(offset: CGSize(width: 0, height: -14), blur: 40, color: color(0, 0, 0, 0.2))
+context.setShadow(offset: CGSize(width: 0, height: -20), blur: 56, color: color(0, 0, 0, 0.2))
 context.setFillColor(color(1, 1, 1))
 context.addArc(center: ringCentre, radius: ringRadius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.fillPath()
@@ -64,38 +63,22 @@ context.restoreGState()
 
 // The ember ring.
 context.setStrokeColor(ember)
-context.setLineWidth(34)
-context.addArc(center: ringCentre, radius: ringRadius - 17, startAngle: 0, endAngle: .pi * 2, clockwise: false)
+context.setLineWidth(52)
+context.addArc(center: ringCentre, radius: ringRadius - 26, startAngle: 0, endAngle: .pi * 2, clockwise: false)
 context.strokePath()
 
-// The play button, optically centred.
+// The play button, optically centred (its centroid sits just right of the disc's centre).
 context.setFillColor(ink)
 context.setStrokeColor(ink)
-context.setLineWidth(26)
+context.setLineWidth(40)
 context.setLineJoin(.round)
 let play = CGMutablePath()
-play.move(to: CGPoint(x: ringCentre.x - 52, y: ringCentre.y + 92))
-play.addLine(to: CGPoint(x: ringCentre.x - 52, y: ringCentre.y - 92))
-play.addLine(to: CGPoint(x: ringCentre.x + 96, y: ringCentre.y))
+play.move(to: CGPoint(x: ringCentre.x - 80, y: ringCentre.y + 141))
+play.addLine(to: CGPoint(x: ringCentre.x - 80, y: ringCentre.y - 141))
+play.addLine(to: CGPoint(x: ringCentre.x + 147, y: ringCentre.y))
 play.closeSubpath()
 context.addPath(play)
 context.drawPath(using: .fillStroke)
-
-// Timeline clips: three tracks of rounded bars, one ember, thick enough to read at Dock size.
-let rows: [(y: CGFloat, parts: [(x: CGFloat, w: CGFloat, ember: Bool)])] = [
-    (650, [(588, 150, false), (756, 112, false)]),
-    (512, [(588, 270, true)]),
-    (374, [(588, 96, false), (702, 166, false)]),
-]
-let barHeight: CGFloat = 92
-for row in rows {
-    for part in row.parts {
-        let rect = CGRect(x: part.x, y: row.y - barHeight / 2, width: part.w, height: barHeight)
-        context.setFillColor(part.ember ? ember : ink)
-        context.addPath(CGPath(roundedRect: rect, cornerWidth: 26, cornerHeight: 26, transform: nil))
-        context.fillPath()
-    }
-}
 
 let image = context.makeImage()!
 let destination = CGImageDestinationCreateWithURL(output as CFURL, UTType.png.identifier as CFString, 1, nil)!
