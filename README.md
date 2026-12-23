@@ -29,9 +29,9 @@ A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLa
 
 </div>
 
-![LahLah Video: media on the left, player in the middle, Inspector on the right, timeline below, with the Kopi & Coins demo open](docs/screenshot-editor.png)
+![LahLah Video: your videos on the left, player in the middle, Inspector on the right, timeline below, with the Kopi & Coins demo open](docs/screenshot-editor.png)
 
-Drop an MP4 anywhere on the window and start cutting. The layout is the one every editor knows: **media and effects** on the left, the **player** in the middle, the **Inspector** or **Mixer** on the right, the **timeline** along the bottom, and one orange **Export** button. The **AI assistant** folds out on the far left. Close any panel for a bigger player. Light, dark or system theme, under the sun icon.
+Drop an MP4 anywhere on the window and start cutting. The layout is the one every editor knows: **your videos and effects** on the left, the **player** in the middle, the **Inspector** and **Mixer** as two tabs on the right, the **timeline** along the bottom, and one orange **Export** button. The **AI assistant** folds out on the far left. Close any panel for a bigger player. Light, dark or system theme, shortcuts and settings, under the gear icon.
 
 ## Where LahLah Video fits
 
@@ -90,13 +90,13 @@ The Mac app is signed with an Apple Developer ID and notarized. The Windows inst
 
 | | |
 |---|---|
-| **Bring clips in** | Drop videos, photos and music anywhere: on a track to place them there, on the media panel to keep them for later, anywhere else to add them to your video. A new project takes the shape of its first video. Or click Import; the round **+** on a card drops it at the playhead. Paste Higgsfield download links to pull shots straight onto the timeline. Open a `lahlah-edit.json` hand-off from Claude (**File → Open edit…**). |
+| **Bring clips in** | Drop videos, photos and music anywhere: on a track to place them there, on the Video panel to keep them for later, anywhere else to add them to your video. A new project takes the shape of its first video. Or click Import; the round **+** on a card drops it at the playhead. Paste Higgsfield download links to pull shots straight onto the timeline. Open a `lahlah-edit.json` hand-off from Claude (**File → Open edit…**). |
 | **Cut on a real timeline** | Main video track (with a Cover tile) that snaps clips end to end, overlay, text and captions tracks above, audio below. Drag to move or reorder, drag edges to trim, **S** to split, a razor tool, one-key trims to the playhead, coloured and named markers, track locks, copy and paste (or paste only the look), separate the sound from a video, close gaps, Delete and ripple delete, duplicate, freeze frame, reverse, mirror, rotate, crop, snapping, a hover preview axis, zoom, undo and redo. Right-click a clip for more. |
 | **Pick the right shape** | 9:16 for TikTok, Shorts and Reels; 16:9 for YouTube; 1:1; 4:5. Fill the empty space with a blurred copy of the clip or a solid colour. |
-| **Move and style each clip** | Drag it on the preview. Position, size, rotate, flip, crop, opacity, speed from 0.25× to 4×, volume, mute, fade in and out, and keyframes for position, size and opacity (plus one-click Ken Burns zoom, Pop in, Slide up). |
+| **Move and style each clip** | Drag it on the preview. Position, size, rotate, flip, crop, opacity, speed from 0.25× to 4×, volume, mute, fade in and out, typed values when a slider is not exact enough, and keyframes for position, size and opacity (plus one-click Ken Burns zoom, Pop in, Slide up). |
 | **Join shots** | Cut, crossfade, zoom, dip to black, flash, slides and wipes in four directions, and circle open and close, between any two clips or across the whole video in one click. |
 | **Colour** | Brightness, contrast, saturation, temperature, vignette, blur, sharpen, film grain, hue and negative, plus eight looks: Kopi Warm, Shiok Pop, Noir, Vintage, Cool Night, Soft Film, Golden Hour and Original. |
-| **Words on screen** | Eight text styles (TikTok bold, Yellow pop, Neon night, Lower third…), a captions track you can edit line by line, SRT import and export, and optional auto-captions with your own OpenAI key. |
+| **Words on screen** | Text styles (TikTok bold, Yellow pop, Neon night…), left, middle and right lower thirds, a captions track you can edit line by line, SRT import and export, and optional auto-captions with your own OpenAI key. |
 | **Sound** | Real waveforms, a mixer with a fader for each track, background music, sound effects, voice-over recorded from your mic while the video plays, and music that ducks under your voice on export. |
 | **Stickers** | 24 emoji stickers, from 🔥 to 🇸🇬. |
 | **Export and share** | Download the MP4, or send it to YouTube, YouTube Shorts, TikTok or Instagram Reels ([how](#share-to-youtube-tiktok-and-instagram)). MP4 (H.264 + AAC) at 720p, 1080p or 4K and 24, 30 or 60 fps, with a progress bar. Files land in `Movies/LahLah Video` (Mac) or `Videos\LahLah Video` (Windows) unless you pick another folder. |
@@ -200,7 +200,7 @@ Commands run offline with a built-in parser: no account, no API key. Numbers can
 
 ![The command bar with "split at 3 seconds" typed in](docs/screenshot-command-bar.png)
 
-![Media › Claude / Higgsfield: open lahlah-edit.json or paste Higgsfield links](docs/screenshot-claude-panel.png)
+![Video › Claude / Higgsfield: open lahlah-edit.json or paste Higgsfield links](docs/screenshot-claude-panel.png)
 
 | Play and move | Cut and trim | Speed and sound |
 |---|---|---|
@@ -244,7 +244,7 @@ Type `help` in the command bar for this list inside the app.
 
 ## The hand-off file: `lahlah-edit.json`
 
-Claude's `higgsfield-video` skill writes this after Higgsfield renders the shots. LahLah Video reads it with **File → Open edit…**, **Media › Claude / Higgsfield › Open lahlah-edit.json**, a drag onto the window, `lahlahvideo://open?file=…`, or the MCP tool `open_handoff`. Only `schema` and `clips[].src` are required; everything else is optional.
+Claude's `higgsfield-video` skill writes this after Higgsfield renders the shots. LahLah Video reads it with **File → Open edit…**, **Video › Claude / Higgsfield › Open lahlah-edit.json**, a drag onto the window, `lahlahvideo://open?file=…`, or the MCP tool `open_handoff`. Only `schema` and `clips[].src` are required; everything else is optional.
 
 ```json
 {

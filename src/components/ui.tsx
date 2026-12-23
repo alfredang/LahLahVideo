@@ -1,4 +1,5 @@
 import { ReactNode, useEffect, useState } from "react";
+import { typedValue } from "../lib/typed";
 
 const PATHS: Record<string, ReactNode> = {
   play: <path d="M7 4.5v15l12-7.5z" fill="currentColor" stroke="none" />,
@@ -133,6 +134,8 @@ const PATHS: Record<string, ReactNode> = {
   lock: <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />,
   unlock: <path d="M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2" />,
   mixer: <path d="M6 4v16M12 4v16M18 4v16M4 9h4M10 15h4M16 8h4" />,
+  panelright: <path d="M3 5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM15 3v18" />,
+  more: <path d="M5 12h.01M12 12h.01M19 12h.01" strokeWidth={3} />,
   inspector: <path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 4.5v5M9 14.5v5" />,
   loop: <path d="M17 3l3 3-3 3M20 6H8a4 4 0 0 0-4 4v1M7 21l-3-3 3-3M4 18h12a4 4 0 0 0 4-4v-1" />,
   prev: <path d="M17 6l-7 6 7 6zM7 6v12" />,
@@ -195,6 +198,8 @@ export function Slider(p: {
   tip?: string;
   reset?: number;
   keyframe?: { on: boolean; toggle: () => void };
+  /** What to multiply the value by for typing. Percentages work it out themselves. */
+  factor?: number;
 }) {
   return (
     <label className="slider" title={p.tip}>
@@ -215,8 +220,42 @@ export function Slider(p: {
         onChange={(e) => p.onChange(Number(e.target.value))}
         onDoubleClick={() => p.reset !== undefined && p.onChange(p.reset)}
       />
-      <span className="slider-value">{p.format ? p.format(p.value) : p.value.toFixed(2)}</span>
+      <SliderValue {...p} text={p.format ? p.format(p.value) : p.value.toFixed(2)} />
     </label>
+  );
+}
+
+/** The number beside a slider. Click it to type an exact value. */
+function SliderValue(p: { label: string; value: number; min: number; max: number; text: string; factor?: number; onChange: (v: number) => void }) {
+  const [typed, setTyped] = useState<string | null>(null);
+  const factor = p.factor ?? (p.text.endsWith("%") ? 100 : 1);
+  if (typed === null) {
+    return (
+      <button type="button" className="slider-value" title="Click to type a value" aria-label={`${p.label}: ${p.text}. Type a value`} onClick={(e) => (e.preventDefault(), setTyped(String(Number((p.value * factor).toFixed(2)))))}>
+        {p.text}
+      </button>
+    );
+  }
+  const done = () => {
+    const v = typedValue(typed, factor, p.min, p.max);
+    if (v !== null) p.onChange(v);
+    setTyped(null);
+  };
+  return (
+    <input
+      className="slider-type"
+      autoFocus
+      inputMode="decimal"
+      aria-label={p.label}
+      value={typed}
+      onFocus={(e) => e.target.select()}
+      onChange={(e) => setTyped(e.target.value)}
+      onBlur={done}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") done();
+        if (e.key === "Escape") (e.stopPropagation(), setTyped(null));
+      }}
+    />
   );
 }
 

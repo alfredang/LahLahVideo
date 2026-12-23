@@ -53,15 +53,17 @@ export const THEMES: { id: ThemePref; label: string; icon: string }[] = [
   { id: "system", label: "System", icon: "monitor" },
 ];
 
-function ThemeMenu() {
+/** Everything about the app itself, behind one button: theme, shortcuts and settings. */
+function AppMenu() {
   const [open, setOpen] = useState(false);
   const ref = useClickAway(open, () => setOpen(false));
   const theme = useTheme();
   return (
     <div className="file-menu" ref={ref}>
-      <Btn icon={THEMES.find((t) => t.id === theme)!.icon} tip="Theme: light, dark or system" kind="ghost" onClick={() => setOpen(!open)} />
+      <Btn icon="gear" tip="Theme, keyboard shortcuts and settings" kind="ghost" onClick={() => setOpen(!open)} />
       {open && (
         <ul role="menu" className="right small">
+          <li className="menu-title">Theme</li>
           {THEMES.map((t) => (
             <li key={t.id}>
               <button type="button" role="menuitemradio" aria-checked={theme === t.id} onClick={() => (setOpen(false), setTheme(t.id))}>
@@ -72,22 +74,34 @@ function ThemeMenu() {
               </button>
             </li>
           ))}
+          <li className="sep" />
+          <li>
+            <button type="button" role="menuitem" onClick={() => (setOpen(false), setUI({ helpOpen: true }))}>
+              <span className="with-icon">
+                <Icon name="keyboard" size={16} /> Shortcuts and help
+              </span>
+              <small>?</small>
+            </button>
+          </li>
+          <li>
+            <button type="button" role="menuitem" onClick={() => (setOpen(false), setUI({ settingsOpen: true }))}>
+              <span className="with-icon">
+                <Icon name="gear" size={16} /> Settings, accounts and API
+              </span>
+            </button>
+          </li>
         </ul>
       )}
     </div>
   );
 }
 
-/** Top bar: File and the asset panels on the left, the video's name in the middle, panels and Export on the right. */
+/** Top bar: File and the asset panels on the left, the video's name in the middle, the app menu and Export on the right. */
 export function Header() {
   const p = useStore((s) => s.project);
   const ui = useStore((s) => s.ui);
   const group = groupOf(ui.leftTab).id;
   const saved = ui.lastAutoSave;
-  const right = (which: "mixer" | "inspector") => {
-    const on = !ui.compact && ui.mixerOpen === (which === "mixer");
-    setUI(on ? { compact: true } : { compact: false, mixerOpen: which === "mixer" });
-  };
   return (
     <header className="header">
       <Wordmark />
@@ -108,19 +122,8 @@ export function Header() {
         <Btn icon="save" tip={`Save project (${modKey}+S). ${saved ? `Auto-saved at ${new Date(saved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "LahLah keeps a copy as you work"}`} onClick={() => saveProject()} kind="ghost" className={ui.dirty ? "dirty" : ""} />
       </div>
       <div className="header-actions">
-        <nav className="top-tabs" aria-label="Side panels">
-          <button type="button" className={!ui.compact && ui.mixerOpen ? "on" : ""} aria-pressed={!ui.compact && ui.mixerOpen} title="Mixer: the loudness of each track" onClick={() => right("mixer")}>
-            <Icon name="mixer" size={17} />
-            <span>Mixer</span>
-          </button>
-          <button type="button" className={!ui.compact && !ui.mixerOpen ? "on" : ""} aria-pressed={!ui.compact && !ui.mixerOpen} title="Inspector: change the selected clip" onClick={() => right("inspector")}>
-            <Icon name="inspector" size={17} />
-            <span>Inspector</span>
-          </button>
-        </nav>
-        <ThemeMenu />
-        <Btn icon="keyboard" tip="Keyboard shortcuts, voice commands and About (?)" onClick={() => setUI({ helpOpen: true })} kind="ghost" />
-        <Btn icon="gear" tip="Settings: theme, accounts and API" onClick={() => setUI({ settingsOpen: true })} kind="ghost" />
+        <Btn icon="panelright" kind="ghost" active={!ui.compact} tip={ui.compact ? "Show the Inspector and Mixer" : "Hide the Inspector and Mixer"} onClick={() => setUI({ compact: !ui.compact })} className="panel-toggle" />
+        <AppMenu />
         <Btn icon="export" label="Export" kind="cta" tip={`Download an MP4 or upload to YouTube, TikTok or Instagram (${modKey}+E)`} onClick={() => setUI({ exportOpen: true })} className="export-btn" />
       </div>
     </header>

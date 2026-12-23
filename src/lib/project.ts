@@ -567,3 +567,34 @@ export function fmtTime(s: number, withFrames = false, fps = 30): string {
   const f = Math.floor((s - Math.floor(s)) * fps);
   return `${base}:${String(f).padStart(2, "0")}`;
 }
+
+/**
+ * Group a track's clips into runs that play on without a break: the same file, carrying on where
+ * the clip before stopped (what a split leaves behind). The player keeps one media element per
+ * run, so playing across such a cut never has to start a second one.
+ */
+export function continuousRuns(clips: Clip[]): Clip[][] {
+  const runs: Clip[][] = [];
+  for (const c of [...clips].sort((a, b) => a.start - b.start)) {
+    const run = runs[runs.length - 1];
+    const prev = run?.[run.length - 1];
+    const joined =
+      prev &&
+      (c.type === "video" || c.type === "audio") &&
+      c.type === prev.type &&
+      c.trackId === prev.trackId &&
+      c.mediaId === prev.mediaId &&
+      c.speed === prev.speed &&
+      !c.transitionIn &&
+      Math.abs(clipEnd(prev) - c.start) < 0.01 &&
+      Math.abs(prev.inPoint + prev.duration * prev.speed - c.inPoint) < 0.02;
+    if (joined) run.push(c);
+    else runs.push([c]);
+  }
+  return runs;
+}
+
+/** The clip of a run to show at time t: the one under the playhead, else the nearest. */
+export function clipInRun(run: Clip[], t: number): Clip {
+  return run.find((c) => t < clipEnd(c)) ?? run[run.length - 1];
+}

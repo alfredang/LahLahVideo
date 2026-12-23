@@ -2,10 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import { Header } from "./components/Header";
 import { LeftPanel } from "./components/LeftPanel";
 import { Preview } from "./components/Preview";
-import { Inspector } from "./components/Inspector";
+import { RightPanel } from "./components/RightPanel";
 import { AgentPanel } from "./components/AgentPanel";
 import { Timeline } from "./components/Timeline";
-import { Mixer } from "./components/Mixer";
 import { CommandBar } from "./components/CommandBar";
 import { ExportDialog } from "./components/ExportDialog";
 import { HelpDialog } from "./components/HelpDialog";
@@ -329,7 +328,7 @@ export default function App() {
           <div className="workspace">
             {ui.leftOpen && <LeftPanel />}
             <Preview />
-            {!ui.compact && (ui.mixerOpen ? <Mixer /> : <Inspector />)}
+            {!ui.compact && <RightPanel />}
           </div>
           <Splitter />
           <Timeline />

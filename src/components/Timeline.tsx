@@ -161,9 +161,32 @@ export function Timeline() {
   const canUndo = useStore((s) => s.past.length > 0);
   const canRedo = useStore((s) => s.future.length > 0);
   const [axisX, setAxisX] = useState<number | null>(null);
+  const [pop, setPop] = useState<{ x: number; y: number; id: "tools" | "tracks" } | null>(null);
+  const openPop = (e: React.MouseEvent, id: "tools" | "tracks") => {
+    const b = e.currentTarget.getBoundingClientRect();
+    setPop(pop?.id === id ? null : { x: b.left, y: b.bottom + 6, id });
+  };
   const [menu, setMenu] = useState<{ x: number; y: number; id: string } | null>(null);
   const visualSel = sel && sel.type !== "audio" ? sel : null;
   const mediaSel = sel && (sel.type === "video" || sel.type === "image") ? sel : null;
+  const turn = (fn: (t: Clip["transform"]) => Partial<Clip["transform"]>) => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, ...fn(c.transform) } })));
+  const popItems: (MenuItem | null)[] =
+    pop?.id === "tracks"
+      ? [
+          { label: "Overlay track", hint: "picture-in-picture", icon: "media", run: () => apply((q) => addTrack(q, "overlay")) },
+          { label: "Audio track", hint: "music or sounds", icon: "music", run: () => apply((q) => addTrack(q, "audio")) },
+        ]
+      : [
+          { label: "Freeze frame", hint: "2 seconds", icon: "freeze", run: () => void freezeFrame() },
+          { label: "Play backwards", icon: "reverse", off: !videoSel, run: () => void reverseClip() },
+          { label: "Separate the sound", icon: "detach", off: !videoSel, run: separateAudio },
+          null,
+          { label: "Crop", icon: "crop", off: !mediaSel, run: () => setUI({ compact: false, mixerOpen: false, inspectorTab: "video", inspectorSection: "crop" }) },
+          { label: "Mirror", icon: "mirror", off: !visualSel, run: () => turn((t) => ({ flipH: !t.flipH })) },
+          { label: "Rotate 90°", icon: "rotate", off: !visualSel, run: () => turn((t) => ({ rotation: (t.rotation + 90) % 360 })) },
+          null,
+          { label: "Preview while hovering", icon: ui.previewAxis ? "check" : "axis", run: () => setUI({ previewAxis: !ui.previewAxis }) },
+        ];
 
   return (
     <div className="timeline panel">
@@ -180,25 +203,24 @@ export function Timeline() {
           <Btn icon="pointer" tip="Select and move (V)" kind="ghost" active={ui.tool === "select"} onClick={() => setUI({ tool: "select" })} />
           <Btn icon="razor" tip="Razor: click a clip to cut it there (B)" kind="ghost" active={ui.tool === "razor"} onClick={() => setUI({ tool: "razor" })} />
           <span className="tl-sep" />
-          <Btn icon="split" tip="Split at the playhead (S)" kind="ghost" onClick={() => splitHere()} />
+          <Btn icon="split" label="Split" tip="Split at the playhead (S)" kind="ghost" onClick={() => splitHere()} />
+          <Btn icon="trash" label="Delete" tip="Delete (Delete). Shift+Delete also closes the gap" kind="ghost" onClick={() => deleteSelected(false)} disabled={!sel} />
           <Btn icon="trimleft" tip="Delete everything left of the playhead in this clip (Q)" kind="ghost" onClick={() => trimToPlayhead("left")} />
           <Btn icon="trimright" tip="Delete everything right of the playhead in this clip (W)" kind="ghost" onClick={() => trimToPlayhead("right")} />
-          <Btn icon="trash" tip="Delete (Delete). Shift+Delete also closes the gap" kind="ghost" onClick={() => deleteSelected(false)} disabled={!sel} />
-          <span className="tl-sep" />
           <Btn icon="marker" tip="Add or remove a marker at the playhead (M)" kind="ghost" onClick={markHere} />
-          <Btn icon="freeze" className="opt" tip="Freeze: hold the frame under the playhead for 2 seconds" kind="ghost" onClick={() => void freezeFrame()} />
-          <Btn icon="reverse" className="opt" tip="Reverse: play the selected video clip backwards" kind="ghost" disabled={!videoSel} onClick={() => void reverseClip()} />
-          <Btn icon="mirror" className="opt" tip="Mirror (flip left to right)" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, flipH: !c.transform.flipH } })))} />
-          <Btn icon="rotate" className="opt" tip="Rotate 90°" kind="ghost" disabled={!visualSel} onClick={() => visualSel && apply((q) => updateClip(q, visualSel.id, (c) => ({ transform: { ...c.transform, rotation: (c.transform.rotation + 90) % 360 } })))} />
-          <Btn icon="crop" className="opt" tip="Crop (opens the Inspector)" kind="ghost" disabled={!mediaSel} onClick={() => setUI({ compact: false, mixerOpen: false, inspectorTab: "video", inspectorSection: "crop" })} />
-          <Btn icon="detach" className="opt" tip="Separate the sound from the selected video clip" kind="ghost" disabled={!videoSel} onClick={separateAudio} />
+          <span className="tl-sep" />
+          <button type="button" className={`btn ghost ${pop?.id === "tools" ? "active" : ""}`} data-pop aria-haspopup="menu" aria-expanded={pop?.id === "tools"} title="More tools for the selected clip" onClick={(e) => openPop(e, "tools")}>
+            <Icon name="more" size={18} />
+            <span>More</span>
+          </button>
         </div>
         <div className="tl-group end">
-          <Btn icon="plus" className="opt" tip="Add an overlay track (picture-in-picture)" kind="ghost" onClick={() => apply((q) => addTrack(q, "overlay"))} />
-          <Btn icon="music" className="opt" tip="Add an audio track" kind="ghost" onClick={() => apply((q) => addTrack(q, "audio"))} />
-          <span className="tl-sep opt" />
+          <button type="button" className={`btn ghost ${pop?.id === "tracks" ? "active" : ""}`} data-pop aria-haspopup="menu" aria-expanded={pop?.id === "tracks"} title="Add another track" onClick={(e) => openPop(e, "tracks")}>
+            <Icon name="plus" size={18} />
+            <span>Track</span>
+          </button>
           <Btn icon="magnet" tip={ui.snapping ? "Snapping is on (N)" : "Snapping is off (N)"} kind="ghost" active={ui.snapping} onClick={() => setUI({ snapping: !ui.snapping })} />
-          <Btn icon="axis" className="opt" tip={ui.previewAxis ? "Hover preview is on" : "Hover the timeline to preview"} kind="ghost" active={ui.previewAxis} onClick={() => setUI({ previewAxis: !ui.previewAxis })} />
+          <span className="tl-sep" />
           <Btn icon="zoomout" tip="Zoom out (-)" onClick={() => setUI({ zoom: clamp(zoom / 1.5, 8, 400) })} kind="ghost" />
           <input className="tl-zoom" type="range" min={8} max={400} value={zoom} onChange={(e) => setUI({ zoom: Number(e.target.value) })} title="Timeline zoom" aria-label="Timeline zoom" />
           <Btn icon="zoomin" tip="Zoom in (+)" onClick={() => setUI({ zoom: clamp(zoom * 1.5, 8, 400) })} kind="ghost" />
@@ -278,6 +300,7 @@ export function Timeline() {
         </div>
       </div>
       )}
+      {pop && <PopMenu at={pop} items={popItems} onClose={() => setPop(null)} />}
       {menu && <ClipMenu p={p} at={menu} onClose={() => setMenu(null)} />}
       {flag && <MarkerEditor at={flag} m={p.markers?.find((m) => m.id === flag.id)} onClose={() => setFlag(null)} />}
     </div>
@@ -289,7 +312,8 @@ function useDismiss(onClose: () => void) {
   const close = useRef(onClose);
   close.current = onClose;
   useEffect(() => {
-    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && close.current();
+    // A button that opens a menu closes it again itself.
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && !(e.target as HTMLElement).closest?.("[data-pop]") && close.current();
     const esc = (e: KeyboardEvent) => e.key === "Escape" && close.current();
     window.addEventListener("pointerdown", off, true);
     window.addEventListener("keydown", esc);
@@ -299,6 +323,36 @@ function useDismiss(onClose: () => void) {
     };
   }, []);
   return ref;
+}
+
+interface MenuItem {
+  label: string;
+  hint?: string;
+  icon?: string;
+  off?: boolean;
+  run: () => void;
+}
+
+function PopMenu({ at, items, onClose }: { at: { x: number; y: number }; items: (MenuItem | null)[]; onClose: () => void }) {
+  const ref = useDismiss(onClose);
+  // Opens upwards when there is no room below.
+  const up = at.y > window.innerHeight - items.length * 32 - 20;
+  return (
+    <div ref={ref} className="ctx-menu" role="menu" style={{ left: Math.min(at.x, window.innerWidth - 250), ...(up ? { bottom: window.innerHeight - at.y + 40 } : { top: at.y }) }}>
+      {items.map((it, i) =>
+        it ? (
+          <button type="button" role="menuitem" key={it.label} disabled={it.off} title={it.off ? "Select a video or photo clip first" : undefined} onClick={() => (onClose(), it.run())}>
+            <span className="with-icon">
+              {it.icon && <Icon name={it.icon} size={16} />} {it.label}
+            </span>
+            {it.hint && <small>{it.hint}</small>}
+          </button>
+        ) : (
+          <hr key={i} />
+        ),
+      )}
+    </div>
+  );
 }
 
 function ClipMenu({ p, at, onClose }: { p: Project; at: { x: number; y: number; id: string }; onClose: () => void }) {
@@ -395,7 +449,8 @@ function TrackRow({
 }) {
   const clips = clipsOnTrack(p, track.id);
   const ghosts = drag && drag.mode === "move" && drag.trackId === track.id ? p.clips.filter((c) => c.id === drag.id && c.trackId !== track.id) : [];
-  const h = TRACK_H[track.type];
+  // Tracks with nothing on them stay slim until something is dropped there.
+  const h = clips.length || ghosts.length || track.type === "main" ? TRACK_H[track.type] : 28;
   const toggle = (k: "muted" | "hidden" | "locked") => apply((q) => ({ ...q, tracks: q.tracks.map((x) => (x.id === track.id ? { ...x, [k]: !x[k] } : x)) }));
   const main = track.type === "main";
   return (
@@ -410,12 +465,12 @@ function TrackRow({
           <Icon name={track.locked ? "lock" : "unlock"} size={14} />
         </button>
         {track.type !== "audio" && (
-          <button type="button" className="mini" title={track.hidden ? "Show track" : "Hide track"} onClick={() => toggle("hidden")}>
+          <button type="button" className={`mini ${track.hidden ? "on" : ""}`} title={track.hidden ? "Show track" : "Hide track"} onClick={() => toggle("hidden")}>
             <Icon name={track.hidden ? "eyeoff" : "eye"} size={14} />
           </button>
         )}
         {(track.type === "audio" || track.type === "main" || track.type === "overlay") && (
-          <button type="button" className="mini" title={track.muted ? "Unmute track" : "Mute track"} onClick={() => toggle("muted")}>
+          <button type="button" className={`mini ${track.muted ? "on" : ""}`} title={track.muted ? "Unmute track" : "Mute track"} onClick={() => toggle("muted")}>
             <Icon name={track.muted ? "mute" : "volume"} size={14} />
           </button>
         )}

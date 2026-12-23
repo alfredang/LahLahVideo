@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { apply, clock, InspectorTab, setUI, useClock, useStore } from "../lib/store";
 import { toggleVoiceOver } from "../lib/recorder";
-import { ASPECTS, AspectId, Clip, Project, TRANSITIONS, TransitionType } from "../lib/types";
+import { ASPECTS, AspectId, Clip, TextStyle, Project, TRANSITIONS, TransitionType } from "../lib/types";
 import {
   clamp,
   clipsOnTrack,
@@ -10,6 +10,7 @@ import {
   LayoutId,
   layoutTransform,
   mainTrack,
+  canvasSize,
   LOOKS,
   setAspect,
   setSpeed,
@@ -22,7 +23,9 @@ import {
   VisualState,
 } from "../lib/project";
 import { blockedByLock } from "../actions";
-import { Btn, Icon, Modal, Section, Seg, Slider } from "./ui";
+import { previewImage } from "../lib/raster";
+import { saveProject } from "../actions";
+import { Btn, Icon, Section, Seg, Slider } from "./ui";
 
 type Tab = InspectorTab;
 
@@ -94,7 +97,7 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
   });
 
   return (
-    <div className="inspector panel">
+    <>
       <div className="insp-title">
         <strong>{c.type === "text" ? "Text" : c.type === "sticker" ? `Sticker ${c.sticker}` : (c.label ?? m?.name ?? "Clip")}</strong>
         <span className="muted-label">
@@ -116,7 +119,7 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
         </div>
       )}
       <fieldset className="insp-body" disabled={locked}>
-        {tab === "text" && c.text && <TextEditor c={c} upd={upd} />}
+        {tab === "text" && c.text && <TextEditor c={c} upd={upd} W={canvasSize(p).w} />}
 
         {tab === "video" && (
           <>
@@ -269,10 +272,10 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
             </div>
             </Section>
             <Section title="Colour" onReset={() => upd((x) => ({ adjust: { ...x.adjust, brightness: 0, contrast: 1, saturation: 1, temperature: 0, vignette: 0, look: undefined } }), "col0")}>
-            <Slider label="Brightness" value={c.adjust.brightness} min={-0.5} max={0.5} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, brightness: v } }), "br")} format={(v) => (v > 0 ? "+" : "") + Math.round(v * 100)} reset={0} />
+            <Slider label="Brightness" value={c.adjust.brightness} min={-0.5} max={0.5} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, brightness: v } }), "br")} format={(v) => (v > 0 ? "+" : "") + Math.round(v * 100)} factor={100} reset={0} />
             <Slider label="Contrast" value={c.adjust.contrast} min={0.5} max={1.8} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, contrast: v } }), "ct")} format={pct} reset={1} />
             <Slider label="Saturation" value={c.adjust.saturation} min={0} max={2.5} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, saturation: v } }), "sat")} format={pct} reset={1} />
-            <Slider label="Temperature" value={c.adjust.temperature} min={-1} max={1} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, temperature: v } }), "temp")} format={(v) => (v > 0 ? "Warm " : v < 0 ? "Cool " : "") + Math.round(Math.abs(v) * 100)} reset={0} />
+            <Slider label="Temperature" value={c.adjust.temperature} min={-1} max={1} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, temperature: v } }), "temp")} format={(v) => (v > 0 ? "Warm " : v < 0 ? "Cool " : "") + Math.round(Math.abs(v) * 100)} factor={100} reset={0} />
             <Slider label="Vignette" value={c.adjust.vignette} min={0} max={1} onChange={(v) => upd((x) => ({ adjust: { ...x.adjust, vignette: v } }), "vig")} format={pct} reset={0} />
             </Section>
             <Section title="Picture effects" onReset={() => upd((x) => ({ adjust: { ...x.adjust, blur: 0, sharpen: 0, grain: 0, hue: 0, invert: false } }), "fx0")}>
@@ -281,7 +284,7 @@ function ClipInspector({ p, c }: { p: Project; c: Clip }) {
           </>
         )}
       </fieldset>
-    </div>
+    </>
   );
 }
 
@@ -303,9 +306,17 @@ export function PictureEffects({ c }: { c: Clip | null }) {
   );
 }
 
-function TextEditor({ c, upd }: { c: Clip; upd: (patch: Partial<Clip> | ((x: Clip) => Partial<Clip>), k: string) => void }) {
+function TextEditor({ c, upd, W }: { c: Clip; W: number; upd: (patch: Partial<Clip> | ((x: Clip) => Partial<Clip>), k: string) => void }) {
   const s = c.text!;
-  const set = (patch: Partial<typeof s>, k: string) => upd((x) => ({ text: { ...x.text!, ...patch } }), k);
+  // Left- and right-aligned text grows away from its own edge, so a lower third stays on its margin.
+  const set = (patch: Partial<TextStyle>, k: string) =>
+    upd((x) => {
+      const text = { ...x.text!, ...patch };
+      if (text.align === "center" || patch.align || x.keyframes?.length) return { text };
+      const grow = (previewImage({ ...x, text }, W)?.w ?? 0) - (previewImage(x, W)?.w ?? 0);
+      const dx = ((grow * x.transform.scale) / 2 / W) * (text.align === "left" ? 1 : -1);
+      return { text, transform: { ...x.transform, x: clamp(x.transform.x + dx, -1, 1) } };
+    }, k);
   return (
     <>
       <textarea className="text-input" value={s.content} rows={3} onChange={(e) => set({ content: e.target.value }, "content")} placeholder="Type your text" />
@@ -379,69 +390,64 @@ export function TransitionGrid({ value, onPick }: { value: TransitionType; onPic
   );
 }
 
+/** Nothing selected: the settings of the whole video, ready to change. */
 function ProjectSettings({ p }: { p: Project }) {
   const path = useStore((s) => s.ui.projectPath);
-  const open = useStore((s) => s.ui.detailsOpen);
   const { w, h } = ASPECTS[p.aspect];
-  const rows: [string, string][] = [
-    ["Name", p.name],
-    ["Saved location", path ?? "Not saved yet (auto-saved in the app)"],
-    ["Import material", `${p.media.length} file${p.media.length === 1 ? "" : "s"}`],
-    ["Ratio", `${p.aspect} (${ASPECTS[p.aspect].hint})`],
-    ["Resolution", `${w} × ${h}, export up to 4K`],
-    ["Frame rate", `${p.fps} fps`],
-    ["Background", p.background.type === "blur" ? "Blurred clip" : `Colour ${p.background.color}`],
-    ["Music ducking", p.ducking ? "On under voice-over" : "Off"],
-  ];
-  if (p.higgsfield?.name) rows.push(["Higgsfield project", p.higgsfield.name]);
   return (
-    <div className="inspector panel">
-      <div className="panel-head">
-        <span>Details</span>
+    <>
+      <div className="insp-title">
+        <strong>Your video</strong>
+        <span className="muted-label">Select a clip on the timeline to edit that clip</span>
       </div>
-      <div className="insp-body details">
-        <dl>
-          {rows.map(([k, v]) => (
-            <div key={k}>
-              <dt>{k}</dt>
-              <dd title={v}>{v}</dd>
-            </div>
+      <div className="insp-body">
+        <label className="field-label" htmlFor="video-name">
+          Name
+        </label>
+        <input id="video-name" className="text-field" value={p.name} onChange={(e) => apply((q) => ({ ...q, name: e.target.value }), "name")} />
+        <span className="field-label">Shape</span>
+        <div className="shapes">
+          {(Object.keys(ASPECTS) as AspectId[]).map((id) => (
+            <button type="button" key={id} className={p.aspect === id ? "on" : ""} aria-pressed={p.aspect === id} title={ASPECTS[id].hint} onClick={() => apply((q) => setAspect(q, id))}>
+              <i style={{ aspectRatio: id.replace(":", "/"), [ASPECTS[id].w >= ASPECTS[id].h ? "width" : "height"]: 22 }} />
+              {id}
+            </button>
           ))}
-        </dl>
-        <p className="hint">Select a clip on the timeline to edit it here.</p>
-        <div className="details-foot">
-          <Btn label="Modify" onClick={() => setUI({ detailsOpen: true })} tip="Change the name, ratio, frame rate and background" />
         </div>
+        <p className="hint">
+          {ASPECTS[p.aspect].hint}, {w} × {h}. Export up to 4K.
+        </p>
+        <span className="field-label">Frames per second</span>
+        <Seg value={String(p.fps)} options={["24", "25", "30", "50", "60"].map((f) => ({ id: f, label: f }))} onChange={(v) => apply((q) => ({ ...q, fps: Number(v) }))} />
+        <BackgroundPicker p={p} />
+        <label className="check" title="Lower the music automatically while a voice-over plays">
+          <input type="checkbox" checked={p.ducking} onChange={(e) => apply((q) => ({ ...q, ducking: e.target.checked }))} /> Lower music under voice-over
+        </label>
+        <div className="saved-line">
+          <span>Saved in</span>
+          {path ? (
+            <b title={path}>{path.split(/[\\/]/).slice(-2).join(" › ")}</b>
+          ) : (
+            <button type="button" className="linkish" title="LahLah keeps a copy as you work. Save a project file to keep it for good." onClick={() => void saveProject()}>
+              This app only. Save as a file…
+            </button>
+          )}
+        </div>
+        {p.higgsfield?.name && (
+          <div className="saved-line">
+            <span>Higgsfield project</span>
+            <b>{p.higgsfield.name}</b>
+          </div>
+        )}
       </div>
-      {open && <DetailsModal p={p} />}
-    </div>
-  );
-}
-
-function DetailsModal({ p }: { p: Project }) {
-  return (
-    <Modal title="Project details" onClose={() => setUI({ detailsOpen: false })}>
-      <span className="field-label">Video name</span>
-      <input className="text-field" value={p.name} onChange={(e) => apply((q) => ({ ...q, name: e.target.value }), "name")} />
-      <span className="field-label">Ratio</span>
-      <Seg value={p.aspect} options={(Object.keys(ASPECTS) as AspectId[]).map((id) => ({ id, label: id, tip: ASPECTS[id].hint }))} onChange={(a) => apply((q) => setAspect(q, a))} />
-      <span className="field-label">Frame rate</span>
-      <Seg value={String(p.fps)} options={["24", "25", "30", "50", "60"].map((f) => ({ id: f, label: `${f} fps` }))} onChange={(v) => apply((q) => ({ ...q, fps: Number(v) }))} />
-      <BackgroundPicker p={p} />
-      <label className="check" title="Lower the music automatically while a voice-over plays">
-        <input type="checkbox" checked={p.ducking} onChange={(e) => apply((q) => ({ ...q, ducking: e.target.checked }))} /> Duck music under voice-over
-      </label>
-      <div className="row">
-        <Btn kind="primary" label="Done" onClick={() => setUI({ detailsOpen: false })} />
-      </div>
-    </Modal>
+    </>
   );
 }
 
 function BackgroundPicker({ p }: { p: Project }) {
   return (
     <>
-      <span className="field-label">Canvas background (all clips)</span>
+      <span className="field-label">Fill behind clips that do not cover the frame</span>
       <div className="row">
         <Seg<"blur" | "color">
           value={p.background.type}

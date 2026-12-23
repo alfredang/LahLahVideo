@@ -4,7 +4,9 @@ import { Clip, MediaItem, Project, ASPECTS, AspectId } from "../lib/types";
 import {
   canvasSize,
   clipEnd,
+  clipInRun,
   clipsOnTrack,
+  continuousRuns,
   fadeFactor,
   interpolateKeyframes,
   mainTrack,
@@ -150,6 +152,27 @@ function pictureCss(c: Clip): string | undefined {
 
 const GRAIN = `url("data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="2"/><feColorMatrix type="saturate" values="0"/></filter><rect width="256" height="256" filter="url(#n)"/></svg>')}")`;
 
+/**
+ * A media element needs a moment between play() and its first moving frame. The next clip is started
+ * this many seconds before its cut, silently, so it is already moving when it appears. Measured as we go.
+ */
+let startup = 0.28;
+const PRELOAD = 1.5;
+
+function measureStartup(el: HTMLMediaElement) {
+  const from = el.currentTime;
+  const at = performance.now();
+  const check = () => {
+    const waited = (performance.now() - at) / 1000;
+    if (el.paused || el.seeking || waited > 2) return;
+    const moved = (el.currentTime - from) / (el.playbackRate || 1);
+    // Its clock settles a little after the first moving frame, so read it once it is well under way.
+    if (moved < 0.35) requestAnimationFrame(check);
+    else startup = Math.min(0.5, Math.max(0.05, startup * 0.5 + (waited - moved) * 0.5));
+  };
+  requestAnimationFrame(check);
+}
+
 function MediaEl({
   clip,
   media,
@@ -196,19 +219,23 @@ function MediaEl({
     if (!el) return;
     const local = Math.min(Math.max(0, t - clip.start), clip.duration);
     const desired = clip.inPoint + local * clip.speed;
-    el.dataset.active = active && playing ? "1" : "0";
+    const lead = clip.start - t;
+    const rolling = !active && playing && lead > 0 && lead <= startup;
+    const run = playing && (active || rolling);
+    el.dataset.active = run ? "1" : "0";
     // Only touch properties that changed: setting them every frame costs time in WebKit.
     if (el.playbackRate !== clip.speed) el.playbackRate = clip.speed;
     const mute = muted || clip.muted;
     if (el.muted !== mute) el.muted = mute;
-    const vol = Math.min(1, clip.volume * gain * fadeFactor(clip, local));
-    if (Math.abs(el.volume - vol) > 0.01) el.volume = vol;
-    if (active && playing) {
+    const vol = rolling ? 0 : Math.min(1, clip.volume * gain * fadeFactor(clip, local));
+    if (Math.abs(el.volume - vol) > 0.01 || (vol === 0 && el.volume !== 0)) el.volume = vol;
+    if (run) {
       if (el.paused) {
         // Start once and let it run: seeking again while play() is pending stalls the decoder.
         if (starting.current) return;
         if (!el.seeking && Math.abs(el.currentTime - desired) > 0.25) el.currentTime = desired;
         starting.current = true;
+        measureStartup(el);
         const done = () => (starting.current = false);
         el.play().then(done, (e: Error) => {
           // Not unlocked by a click (e.g. playback started from a link): keep the picture moving, muted.
@@ -219,7 +246,7 @@ function MediaEl({
           } else done();
         });
         setTimeout(done, 1500);
-      } else if (!el.seeking && Math.abs(el.currentTime - desired) > (master ? 0.6 : 0.35)) {
+      } else if (!rolling && !el.seeking && Math.abs(el.currentTime - desired) > (master ? 0.6 : 0.35)) {
         // Followers re-sync on real drift. The master drives the clock, so it is only re-synced
         // when it has stalled and the clock moved on without it.
         el.currentTime = desired;
@@ -454,16 +481,17 @@ export function Preview() {
         ) : (
           <div className="stage-pan" style={zoom === "fit" ? undefined : { width: W * scale + 24, height: H * scale + 24 }}>
           <div className="stage" style={{ width: W, height: H, transform: `translate(-50%, -50%) scale(${scale})` }}>
-            {main
-              .filter((c) => !hidden.has(c.trackId))
-              .map((c) => (
+            {/* One layer per run, so playing across a split keeps the same video element. */}
+            {continuousRuns(main.filter((c) => !hidden.has(c.trackId)))
+              .map((run) => ({ key: run[0].id, c: clipInRun(run, t) }))
+              .map(({ key, c }) => (
                 <MainLayer
-                  key={c.id}
+                  key={key}
                   p={p}
                   c={c}
                   fx={fx.get(c.id) ?? { opacity: 0, tx: 0, ty: 0, scale: 1, hidden: true }}
-                  preload={!fx.has(c.id) && c.start > t && c.start - t < 1.5}
-                  parked={!fx.has(c.id) && !(c.start > t && c.start - t < 1.5)}
+                  preload={!fx.has(c.id) && c.start > t && c.start - t < PRELOAD}
+                  parked={!fx.has(c.id) && !(c.start > t && c.start - t < PRELOAD)}
                   master={c.id === masterId}
                   t={t}
                   playing={playing}
@@ -477,9 +505,10 @@ export function Preview() {
             {order.flatMap((track) =>
               track.hidden
                 ? []
-                : clipsOnTrack(p, track.id)
-                    .filter(active)
-                    .map((c) => {
+                : continuousRuns(clipsOnTrack(p, track.id))
+                    .map((run) => ({ key: run[0].id, c: clipInRun(run, t) }))
+                    .filter(({ c }) => active(c))
+                    .map(({ key, c }) => {
                       const local = t - c.start;
                       const vs = interpolateKeyframes(c, local);
                       const fade = fadeFactor(c, local);
@@ -487,7 +516,7 @@ export function Preview() {
                         const img = previewImage(c, W);
                         if (!img) return null;
                         return (
-                          <ClipBox key={c.id} c={c} vs={vs} box={{ w: img.w * vs.scale, h: img.h * vs.scale }} W={W} H={H} fade={fade} onPick={onPick}>
+                          <ClipBox key={key} c={c} vs={vs} box={{ w: img.w * vs.scale, h: img.h * vs.scale }} W={W} H={H} fade={fade} onPick={onPick}>
                             <img className="media" src={img.url} alt={c.text?.content ?? c.sticker} draggable={false} />
                           </ClipBox>
                         );
@@ -495,19 +524,21 @@ export function Preview() {
                       const m = p.media.find((x) => x.id === c.mediaId);
                       if (!m) return null;
                       return (
-                        <ClipBox key={c.id} c={c} m={m} vs={vs} box={fitBox(m, { ...c, transform: { ...c.transform, scale: vs.scale } }, W, H)} W={W} H={H} fade={fade} onPick={onPick}>
+                        <ClipBox key={key} c={c} m={m} vs={vs} box={fitBox(m, { ...c, transform: { ...c.transform, scale: vs.scale } }, W, H)} W={W} H={H} fade={fade} onPick={onPick}>
                           {m.kind === "video" ? <MediaEl clip={c} media={m} active t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} gain={gainOf(p, c)} /> : <img className="media" src={m.url} alt="" draggable={false} />}
                         </ClipBox>
                       );
                     }),
             )}
             {/* Audio-only clips play through hidden elements. */}
-            {p.clips
-              .filter((c) => c.type === "audio" && !hidden.has(c.trackId))
-              .map((c) => {
+            {p.tracks
+              .filter((x) => !x.hidden)
+              .flatMap((x) => continuousRuns(p.clips.filter((c) => c.type === "audio" && c.trackId === x.id)))
+              .map((run) => {
+                const c = clipInRun(run, t);
                 const m = p.media.find((x) => x.id === c.mediaId);
                 const on = active(c);
-                return m ? <MediaEl key={c.id} clip={c} media={m} active={on} parked={!on} t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} gain={gainOf(p, c)} /> : null;
+                return m ? <MediaEl key={run[0].id} clip={c} media={m} active={on} parked={!on} t={t} playing={playing} muted={recording || mutedTracks.has(c.trackId)} gain={gainOf(p, c)} /> : null;
               })}
             {recording && <div className="rec-badge">● REC</div>}
           </div>

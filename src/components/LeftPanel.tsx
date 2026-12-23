@@ -3,6 +3,7 @@ import { apply, clock, LeftTab, pause, project, seek, setUI, store, useStore } f
 import { AspectId, Clip, MediaItem, TransitionType } from "../lib/types";
 import {
   addCaption,
+  canvasSize,
   addMediaToTimeline,
   addSticker,
   newProject,
@@ -26,6 +27,7 @@ import { toggleVoiceOver, useRecorder } from "../lib/recorder";
 import { isDesktop, openExternal, pickFolder, reveal } from "../lib/platform";
 import { autoCaptions, capcutHandover } from "../export/run";
 import { toast } from "../lib/toast";
+import { previewImage } from "../lib/raster";
 import { captionsOf } from "../lib/handoff";
 import { Btn, Icon, Slider } from "./ui";
 import { PictureEffects, TransitionGrid } from "./Inspector";
@@ -35,9 +37,9 @@ type TabInfo = { id: LeftTab; label: string; icon: string; tip: string };
 /** The asset toggles in the top bar. Each opens one panel; related tabs share it as sub-tabs. */
 export const ASSET_GROUPS: (TabInfo & { tabs: TabInfo[] })[] = [
   {
-    id: "media", label: "Media", icon: "media", tip: "Your videos, photos and music, Claude and Higgsfield clips, and templates",
+    id: "media", label: "Video", icon: "media", tip: "Your videos, photos and music, Claude and Higgsfield clips, and templates",
     tabs: [
-      { id: "media", label: "Media", icon: "media", tip: "Import videos, photos and music, or bring in Claude and Higgsfield clips" },
+      { id: "media", label: "Video", icon: "media", tip: "Import videos, photos and music, or bring in Claude and Higgsfield clips" },
       { id: "templates", label: "Templates", icon: "new", tip: "Start from a ready-made project" },
     ],
   },
@@ -229,9 +231,8 @@ function YoursPanel() {
   const [q, setQ] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<"added" | "name" | "length">("added");
+  const [finding, setFinding] = useState(false);
   const [kind, setKind] = useState<"all" | "video" | "image" | "audio">("all");
-  const clips = useStore((s) => s.project.clips);
-  const usedIds = new Set(clips.map((c) => c.mediaId));
   if (!media.length) {
     return (
       <div className="media-empty">
@@ -263,40 +264,35 @@ function YoursPanel() {
     <div className="yours">
       <div className="media-toolbar">
         <Btn icon="plus" label="Import" kind="primary" onClick={() => importDialog()} tip="Import videos, photos or music" />
-        <label className="search" title="Search by file name">
-          <Icon name="search" size={14} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search material" />
-        </label>
-        <button type="button" className="mini" title={view === "grid" ? "List view" : "Grid view"} onClick={() => setView(view === "grid" ? "list" : "grid")}>
+        <span className="crumb">
+          {items.length === media.length ? `${media.length} ${media.length === 1 ? "file" : "files"}` : `${items.length} of ${media.length} files`}
+        </span>
+        <button type="button" className={`mini ${finding ? "on" : ""}`} title="Search, sort and filter" aria-label="Search, sort and filter" aria-expanded={finding} onClick={() => (setFinding(!finding), setQ(""), setKind("all"))}>
+          <Icon name="search" size={16} />
+        </button>
+        <button type="button" className="mini" title={view === "grid" ? "List view" : "Grid view"} aria-label={view === "grid" ? "List view" : "Grid view"} onClick={() => setView(view === "grid" ? "list" : "grid")}>
           <Icon name={view === "grid" ? "list" : "grid"} size={16} />
         </button>
-        <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} title="Sort the media" aria-label="Sort">
-          <option value="added">Sort: order added</option>
-          <option value="name">Sort: name A–Z</option>
-          <option value="length">Sort: longest first</option>
-        </select>
-        <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} title="Show only one kind of file" aria-label="Show">
-          <option value="all">Show: all files</option>
-          <option value="video">Show: videos</option>
-          <option value="image">Show: photos</option>
-          <option value="audio">Show: audio</option>
-        </select>
       </div>
-      <div className="crumb">
-        {items.length === media.length ? `${media.length} ${media.length === 1 ? "file" : "files"}` : `${items.length} of ${media.length} files`}
-        {media.some((m) => m.origin === "higgsfield" || m.origin === "handoff") && (
-          <>
-            {" · "}
-            <span className="badge inline">HF</span> from Higgsfield
-          </>
-        )}
-        {media.some((m) => usedIds.has(m.id)) && (
-          <>
-            {" · "}
-            <span className="used inline">✓</span> on the timeline
-          </>
-        )}
-      </div>
+      {finding && (
+        <div className="media-toolbar find">
+          <label className="search" title="Search by file name">
+            <Icon name="search" size={14} />
+            <input autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name" />
+          </label>
+          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} title="Sort the files" aria-label="Sort">
+            <option value="added">Order added</option>
+            <option value="name">Name A–Z</option>
+            <option value="length">Longest first</option>
+          </select>
+          <select value={kind} onChange={(e) => setKind(e.target.value as typeof kind)} title="Show only one kind of file" aria-label="Show">
+            <option value="all">All files</option>
+            <option value="video">Videos</option>
+            <option value="image">Photos</option>
+            <option value="audio">Audio</option>
+          </select>
+        </div>
+      )}
       <div className={view === "grid" ? "media-grid" : "media-list"}>
         {items.map((m) => (
           <MediaCard key={m.id} m={m} list={view === "list"} />
@@ -431,9 +427,21 @@ function AudioTab() {
 
 function TextTab() {
   const [text, setText] = useState("");
+  const lowerThird = (side: "left" | "center" | "right") => {
+    const p = project();
+    const r = addText(p, text || "Your name\nWhat you do", { at: clock.get().t, preset: "lowerthird", duration: 4 });
+    const { w: W, h: H } = canvasSize(p);
+    const c: Clip = { ...r.clip, text: { ...r.clip.text!, align: side } };
+    const img = previewImage(c, W);
+    // Inside the title-safe area: 6% in from the side, 8% up from the bottom.
+    const x = side === "center" ? 0 : (0.44 - (img?.w ?? 0) / 2 / W) * (side === "left" ? -1 : 1);
+    const y = 0.42 - (img?.h ?? 0) / 2 / H;
+    apply(() => updateClip(r.project, c.id, { text: c.text, transform: { ...c.transform, x, y } }));
+    setUI({ selectedId: c.id });
+    setText("");
+  };
   const add = (preset: string, content?: string) => {
-    const r = addText(project(), content || text || TEXT_PRESET_LABELS[preset], { at: clock.get().t, preset, y: preset === "lowerthird" ? 0.3 : preset === "headline" ? -0.3 : 0 });
-    if (preset === "lowerthird") r.clip.transform.x = -0.1;
+    const r = addText(project(), content || text || TEXT_PRESET_LABELS[preset], { at: clock.get().t, preset, y: preset === "headline" ? -0.3 : 0 });
     apply(() => r.project);
     setUI({ selectedId: r.clip.id });
     setText("");
@@ -441,9 +449,19 @@ function TextTab() {
   return (
     <div className="tab">
       <input className="text-field" placeholder="Type text, then pick a style" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => e.key === "Enter" && add("tiktok")} />
-      <p className="hint">Text lands at the playhead for 3 seconds. Drag it on the preview to move it.</p>
+      <p className="hint">Lands at the playhead. Drag it in the player to move it.</p>
+      <h4>Lower thirds</h4>
+      <div className="lower-thirds">
+        {(["left", "center", "right"] as const).map((side) => (
+          <button type="button" key={side} title="A name or label near the bottom of the picture" onClick={() => lowerThird(side)}>
+            <span className={`lt ${side}`} />
+            {{ left: "Left", center: "Middle", right: "Right" }[side]}
+          </button>
+        ))}
+      </div>
+      <h4>Titles</h4>
       <div className="text-presets">
-        {Object.entries(TEXT_PRESETS).map(([id, s]) => (
+        {Object.entries(TEXT_PRESETS).filter(([id]) => id !== "lowerthird").map(([id, s]) => (
           <button
             type="button"
             key={id}

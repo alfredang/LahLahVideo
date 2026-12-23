@@ -1,6 +1,6 @@
-import { apply, setUI, useStore } from "../lib/store";
+import { apply, useStore } from "../lib/store";
 import { Track } from "../lib/types";
-import { Btn, Icon } from "./ui";
+import { Icon } from "./ui";
 
 /** One fader per track that can make a sound. Levels multiply each clip's own volume. */
 export function Mixer() {
@@ -9,11 +9,6 @@ export function Mixer() {
   const sound = tracks.filter((t) => t.type === "main" || t.type === "overlay" || t.type === "audio");
   const patch = (id: string, p: Partial<Track>, key?: string) => apply((q) => ({ ...q, tracks: q.tracks.map((t) => (t.id === id ? { ...t, ...p } : t)) }), key);
   return (
-    <div className="inspector panel">
-      <div className="panel-head">
-        <span>Mixer</span>
-        <Btn icon="x" kind="ghost" tip="Close the mixer and show the Inspector" onClick={() => setUI({ mixerOpen: false })} />
-      </div>
       <div className="insp-body">
         {sound.map((t) => {
           const v = t.volume ?? 1;
@@ -35,6 +30,5 @@ export function Mixer() {
         </label>
         <p className="hint">Double-click a fader to reset it. The player tops out at 100%; louder levels and the lowered music are heard in the exported video.</p>
       </div>
-    </div>
   );
 }

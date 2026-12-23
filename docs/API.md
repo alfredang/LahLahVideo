@@ -3,7 +3,7 @@
 Drive the running editor from Claude, LahLah Voice or your own scripts. Every edit lands in the same undo history as a click, so **Cmd/Ctrl+Z** takes back anything a script did.
 
 - **Local only.** The server listens on `127.0.0.1`, on a random free port chosen at launch. Nothing on your network or the internet can reach it.
-- **API key.** Every call needs the key from **Settings › API** (gear icon, top right). Send it as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Regenerate it there at any time.
+- **API key.** Every call needs the key from **Settings › API** (gear icon, top right, then **Settings, accounts and API**). Send it as `Authorization: Bearer <key>` or `X-API-Key: <key>`. Regenerate it there at any time.
 - **On/off.** **Settings › API › Allow API control** (on by default). Off means every call gets `403` and `control.json` is removed.
 - **Machine-readable spec:** `GET /openapi.json` on the running app, or [`docs/openapi.json`](openapi.json) in this repo.
 

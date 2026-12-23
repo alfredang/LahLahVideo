@@ -20,14 +20,14 @@ export interface UIState {
   inspectorSection?: "crop";
   settingsOpen: boolean;
   fullscreen: boolean;
-  detailsOpen: boolean;
+  /** The right-hand panel is closed. */
   compact: boolean;
   /** The AI sidebar on the left is open. */
   aiOpen: boolean;
   previewAxis: boolean;
   /** The asset panel is open. Closed = a bigger player. */
   leftOpen: boolean;
-  /** The right-hand column shows the track mixer instead of Details. */
+  /** The right-hand panel shows its Mixer tab instead of the Inspector tab. */
   mixerOpen: boolean;
   /** Timeline mouse tool: pick and move, or click to cut. */
   tool: "select" | "razor";
@@ -78,7 +78,7 @@ export const store = makeStore<State>({
   project: newProject(),
   past: [],
   future: [],
-  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, detailsOpen: false, compact: false, aiOpen: false, previewAxis: false, leftOpen: true, mixerOpen: false, tool: "select", loop: false, playerZoom: "fit", exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
+  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, compact: false, aiOpen: false, previewAxis: false, leftOpen: true, mixerOpen: false, tool: "select", loop: false, playerZoom: "fit", exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
 });
 
 export const clock = makeStore<{ t: number; playing: boolean }>({ t: 0, playing: false });
@@ -204,7 +204,7 @@ let lastMaster = { value: -1, at: 0 };
 function tick(now: number) {
   const c = clock.get();
   if (!c.playing) return;
-  const dt = Math.min(0.1, (now - lastTick) / 1000);
+  const dt = Math.min(0.25, (now - lastTick) / 1000);
   lastTick = now;
   const end = totalDuration(project());
   let t = c.t + dt;
