@@ -1,0 +1,17 @@
+{
+  "name": "LahLah Video",
+  "subtitle": "Cut your clips into a video",
+  "primary_category": "PHOTO_AND_VIDEO",
+  "keywords": "video editor,trim,cut,captions,subtitles,srt,transitions,music,reels,shorts,timeline,merge clips",
+  "promotional_text": "Pick your clips and they land on the timeline in order. Trim, caption, add music and a look, then export in up to 4K. No account and no watermark.",
+  "description": "LahLah Video turns your clips into a finished video. Pick your videos and photos, and they land on the timeline in order, ready to trim. No account, no ads and no watermark.\n\nEDIT ON A REAL TIMELINE\n- Split, trim, reorder and duplicate clips\n- Slow a clip down or speed it up, with the sound kept at its normal pitch\n- Set volume and fades for every clip\n- Lay a second video or photo over the first\n- Undo and redo as you go\n\nMAKE IT YOURS\n- 14 transitions between clips\n- 7 looks, from Kopi Warm to Noir, plus brightness, contrast and colour controls\n- 7 text styles, from clean captions to a big headline\n- 24 stickers\n- Import an .srt file and the captions land on the timeline\n\nSOUND THAT SITS RIGHT\nAdd music or a recorded voice-over from your files. Music dips by itself while the voice is speaking.\n\nEVERY SCREEN SHAPE\nSwitch between vertical 9:16, wide 16:9, square and 4:5. Export in 720p, 1080p or 4K (where your device supports it), save it to Photos, or share it to the apps you already use.\n\nSTART FROM A PLAN\nOpen a lahlah-edit.json file and your shots, titles, captions and music are placed on the timeline for you. LahLah Video projects also open in the free desktop editor.\n\nPRIVATE\nYour clips stay on your device. LahLah Video has no account and collects no data.\n\nNot sure where to start? Tap Try the demo and edit a ready-made video.\n\nLahLah Video is made by Tertiary Infotech Academy Pte Ltd, Singapore.",
+  "support_url": "https://github.com/alfredang/LahLahVideo/issues",
+  "marketing_url": "https://github.com/alfredang/LahLahVideo",
+  "privacy_policy_url": "https://www.tertiaryinfotech.com/privacy",
+  "copyright": "2026 Tertiary Infotech Academy Pte Ltd",
+  "price": "free",
+  "release_type": "AFTER_APPROVAL",
+  "review_notes": "LahLah Video is a video editor. No account or sign-in is needed, nothing is sold in the app, and there is no server.\n\nTO TEST: tap \"Try the demo\" on the first screen. A ready-made project opens on the timeline. Tap the play button, tap Split, choose a look under Looks, then tap Export, then \"Export video\". When it finishes, tap \"Save to Photos\"; iOS asks for permission to add to Photos.\n\nTO USE YOUR OWN CLIPS: tap \"New video\" and choose videos or photos with the system photo picker, which needs no permission.\n\nNETWORK: the app works offline. It downloads a clip only when the user opens a lahlah-edit.json file that lists clips by https address.\n\nPRIVACY: clips stay on the device. There are no analytics, ads or tracking.",
+  "sku": "lahlahvideo-ios",
+  "bundle_id": "com.tertiaryinfotech.lahlahvideo"
+}

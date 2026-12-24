@@ -5,17 +5,19 @@ import UniformTypeIdentifiers
 
 // Renders the LahLah Video icon in the LahLah family style (same paper, white disc and ember ring
 // as LahLah Voice's scripts/make_icon.swift): a video camera in the ring, centred.
-// Usage: swift scripts/make_icon.swift <output.png> [--rounded]
+// Usage: swift scripts/make_icon.swift <output.png> [--rounded | --foreground]
 // App Store icons must be opaque and square. The macOS icon gets its own rounded shape.
+// --foreground is Android's adaptive icon layer: no paper, and small enough for every mask.
 
 let arguments = CommandLine.arguments
 let output = URL(fileURLWithPath: arguments[1])
 let rounded = arguments.contains("--rounded")
+let foreground = arguments.contains("--foreground")
 let size = 1024
 let side = CGFloat(size)
 
 let space = CGColorSpace(name: CGColorSpace.sRGB)!
-let alpha: CGImageAlphaInfo = rounded ? .premultipliedLast : .noneSkipLast
+let alpha: CGImageAlphaInfo = rounded || foreground ? .premultipliedLast : .noneSkipLast
 let context = CGContext(
     data: nil, width: size, height: size, bitsPerComponent: 8, bytesPerRow: 0, space: space,
     bitmapInfo: alpha.rawValue)!
@@ -40,13 +42,16 @@ let background = CGGradient(
     colorsSpace: space,
     colors: [color(0.985, 0.978, 0.958), color(0.925, 0.912, 0.878)] as CFArray,
     locations: [0, 1])!
-context.drawLinearGradient(
-    background, start: CGPoint(x: 0, y: side), end: CGPoint(x: side, y: 0), options: [])
+if !foreground {
+    context.drawLinearGradient(
+        background, start: CGPoint(x: 0, y: side), end: CGPoint(x: side, y: 0), options: [])
+}
 
-// Everything below is drawn on a 1024 grid, scaled down to fit the macOS shape.
-if rounded {
+// Everything below is drawn on a 1024 grid, scaled down to fit the macOS shape or Android's masks.
+if rounded || foreground {
+    let scale: CGFloat = foreground ? 0.76 : 0.8
     context.translateBy(x: side / 2, y: side / 2)
-    context.scaleBy(x: 0.8, y: 0.8)
+    context.scaleBy(x: scale, y: scale)
     context.translateBy(x: -side / 2, y: -side / 2)
 }
 
