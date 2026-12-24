@@ -5,6 +5,7 @@
 
 mod agent;
 mod control;
+mod media;
 mod youtube;
 
 use tauri::Manager;
@@ -41,6 +42,7 @@ pub fn run() {
             agent::agent_login,
             agent::agent_stop,
             agent::voice_toggle,
+            media::missing_files,
             youtube::youtube_status,
             youtube::youtube_configure,
             youtube::youtube_connect,

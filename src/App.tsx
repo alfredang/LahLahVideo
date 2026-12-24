@@ -24,6 +24,7 @@ import { installNativeMenu } from "./lib/menu";
 import { parseDeepLink } from "./lib/deeplink";
 import { toast } from "./lib/toast";
 import { startThumbWatcher } from "./lib/thumbs";
+import { startMissingWatcher } from "./lib/missing";
 import { Icon } from "./components/ui";
 
 /** lahlahvideo://command?text=...  or  lahlahvideo://open?file=... */
@@ -55,6 +56,7 @@ function isTyping(e: KeyboardEvent) {
 
 function useKeyboard() {
   useEffect(() => startThumbWatcher(), []);
+  useEffect(() => startMissingWatcher(), []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const mod = e.metaKey || e.ctrlKey;

@@ -303,6 +303,13 @@ export async function ensureDir(dir: string) {
   await mkdir(dir, { recursive: true }).catch(() => undefined);
 }
 
+/** The given files that are not on disk any more. If the check itself fails, none are reported. */
+export async function filesMissing(paths: string[]): Promise<string[]> {
+  if (!isDesktop || !paths.length) return [];
+  const { invoke } = await import("@tauri-apps/api/core");
+  return invoke<string[]>("missing_files", { paths }).catch(() => []);
+}
+
 export async function fileExists(path: string) {
   const { exists } = await import("@tauri-apps/plugin-fs");
   return exists(path).catch(() => false);

@@ -7,6 +7,9 @@ import { ffmpegThumb, isDesktop } from "./platform";
 const busy = new Set<string>();
 const failed = new Set<string>();
 
+/** The file is back: try its thumbnail again. */
+export const retryThumb = (path: string) => void failed.delete(path);
+
 export function fillMissingThumbs() {
   if (!isDesktop) return;
   for (const m of store.get().project.media) {

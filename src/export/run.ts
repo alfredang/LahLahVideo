@@ -1,7 +1,7 @@
 // Runs the export, the CapCut hand-over and auto-captions through the FFmpeg sidecar.
 import { Project } from "../lib/types";
 import { canvasSize, clipsOnTrack, mainTrack, addCaption } from "../lib/project";
-import { cacheDir, copyFileTo, ensureDir, httpFetch, isDesktop, joinPath, runFfmpeg, RunHandle, writeBinary } from "../lib/platform";
+import { baseName, cacheDir, copyFileTo, ensureDir, filesMissing, httpFetch, isDesktop, joinPath, runFfmpeg, RunHandle, writeBinary } from "../lib/platform";
 import { canvasToPng, drawClip } from "../lib/raster";
 import { buildFfmpegArgs, parseProgress, RasterLayer } from "./ffmpeg";
 import { captionsOf, parseSrt, toSrt } from "../lib/handoff";
@@ -12,11 +12,16 @@ export interface ExportJob {
   done: Promise<{ ok: boolean; output: string; error?: string }>;
 }
 
-function checkMedia(p: Project) {
+async function checkMedia(p: Project) {
   const used = new Set(p.clips.map((c) => c.mediaId).filter(Boolean));
   const missing = p.media.filter((m) => used.has(m.id) && !m.path);
   if (missing.length) {
     throw new Error(`These clips are not saved on this computer yet: ${missing.map((m) => m.name).join(", ")}. Re-import them, then export again.`);
+  }
+  const gone = new Set(await filesMissing(p.media.filter((m) => used.has(m.id)).map((m) => m.path!)));
+  if (gone.size) {
+    const names = p.media.filter((m) => m.path && gone.has(m.path)).map((m) => baseName(m.path!));
+    throw new Error(`Can't find ${names.join(", ")}. ${names.length > 1 ? "They were" : "It was"} moved, renamed or deleted. Click "Find file…" on the clip in My files, then export again.`);
   }
 }
 
@@ -41,7 +46,7 @@ export async function startExport(
   onProgress: (fraction: number) => void,
 ): Promise<ExportJob> {
   if (!isDesktop) throw new Error("Export runs in the desktop app. Install LahLah Video (see the README), or use the CapCut hand-over.");
-  checkMedia(p);
+  await checkMedia(p);
   const rasters = await renderRasters(p, o.width);
   const { args, duration } = buildFfmpegArgs({ project: p, opts: { ...o, preset: "medium", crf: 20 }, rasters, pathOf: (m) => m.path! });
   let handle: RunHandle | null = null;
@@ -61,7 +66,7 @@ export async function startExport(
 /** "Open in CapCut instead": trimmed main-track clips in order, plus captions.srt and a how-to. */
 export async function capcutHandover(p: Project, parent: string, onStep: (msg: string) => void): Promise<string> {
   if (!isDesktop) throw new Error("The CapCut hand-over needs the desktop app.");
-  checkMedia(p);
+  await checkMedia(p);
   const dir = await joinPath(parent, `${safeFileName(p.name)} - for CapCut`);
   await ensureDir(dir);
   const main = clipsOnTrack(p, mainTrack(p).id);
@@ -110,7 +115,7 @@ export async function capcutHandover(p: Project, parent: string, onStep: (msg: s
 export async function autoCaptions(p: Project, apiKey: string, onStep: (m: string) => void): Promise<Project> {
   if (!isDesktop) throw new Error("Auto-captions need the desktop app (it extracts the audio with FFmpeg).");
   if (!apiKey.trim().startsWith("sk-")) throw new Error("Paste an OpenAI API key that starts with sk-.");
-  checkMedia(p);
+  await checkMedia(p);
   onStep("Extracting the soundtrack…");
   const out = await joinPath(await cacheDir("captions"), `audio-${Date.now()}.m4a`);
   const { args } = buildFfmpegArgs({ project: p, opts: { width: 2, height: 2, fps: p.fps, output: out }, rasters: {}, pathOf: (m) => m.path!, audioOnly: true });

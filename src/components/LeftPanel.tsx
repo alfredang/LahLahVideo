@@ -1,3 +1,4 @@
+import { findMissing, useMissing } from "../lib/missing";
 import { useState } from "react";
 import { apply, clock, LeftTab, pause, project, seek, setUI, store, useStore } from "../lib/store";
 import { AspectId, Clip, MediaItem, TransitionType } from "../lib/types";
@@ -166,9 +167,10 @@ function startMediaDrag(e: React.PointerEvent, m: MediaItem) {
 function MediaCard({ m, list }: { m: MediaItem; list?: boolean }) {
   const used = useStore((s) => s.project.clips.some((c) => c.mediaId === m.id));
   const [scrub, setScrub] = useState<number | null>(null);
+  const lost = useMissing().has(m.path ?? "");
   return (
     <div
-      className={`media-card ${list ? "list" : ""}`}
+      className={`media-card ${list ? "list" : ""} ${lost ? "lost" : ""}`}
       onPointerDown={(e) => startMediaDrag(e, m)}
       onClick={(e) => !(e.target as HTMLElement).closest("button") && showMedia(m)}
       onDoubleClick={() => addToTimeline(m.id)}
@@ -193,6 +195,11 @@ function MediaCard({ m, list }: { m: MediaItem; list?: boolean }) {
         {m.kind !== "image" && <span className="dur">{fmtTime(m.duration)}</span>}
         {m.origin === "higgsfield" || m.origin === "handoff" ? <span className="badge" title="A Higgsfield clip (from Claude's hand-off or a Higgsfield link)">HF</span> : null}
         {used && <span className="used" title="Already on the timeline">✓</span>}
+        {lost && (
+          <button type="button" className="find-file" title={`${m.path} was moved, renamed or deleted. Click to show where it is now.`} onClick={() => void findMissing(m.id)}>
+            Find file…
+          </button>
+        )}
       </div>
       <div className="media-name">{m.name}</div>
       <button type="button" className="add-plus" title="Add to the timeline at the playhead" onClick={() => addAtPlayhead(m.id)}>

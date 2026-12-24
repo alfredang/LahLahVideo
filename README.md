@@ -100,7 +100,7 @@ The Mac app is signed with an Apple Developer ID and notarized. The Windows inst
 | **Sound** | Real waveforms, a mixer with a fader for each track, background music, sound effects, voice-over recorded from your mic while the video plays, and music that ducks under your voice on export. |
 | **Stickers** | 24 emoji stickers, from 🔥 to 🇸🇬. |
 | **Export and share** | Download the MP4, or send it to YouTube, YouTube Shorts, TikTok or Instagram Reels ([how](#share-to-youtube-tiktok-and-instagram)). MP4 (H.264 + AAC) at 720p, 1080p or 4K and 24, 30 or 60 fps, with a progress bar. Files land in `Movies/LahLah Video` (Mac) or `Videos\LahLah Video` (Windows) unless you pick another folder. |
-| **Projects** | Save and open `.lahlah` files, automatic save while you work, and recent projects on the start screen. |
+| **Projects** | Save and open `.lahlah` files, automatic save while you work, and recent projects on the start screen. If a clip was moved or renamed, the player says so and **Find file…** reconnects it, along with every other clip from the same folder. |
 | **Effects and templates** | Motion effects (slow zoom, zoom out, pop in, slide up, drift, fades) and starter templates for TikTok, YouTube and square posts. |
 | **Try it first** | **Templates › Kopi & Coins demo** builds a 12-second *Kopi & Coins* edit with transitions, text, captions, a sticker and music, so you can practise before your own clips arrive. |
 
@@ -310,6 +310,7 @@ The original LahLahVideo pipeline (type a topic, Claude writes the script, Edge 
 
 | Problem | Fix |
 |---|---|
+| The player is black, or says *"Can't find …"* | The clip was moved, renamed or deleted after you added it. Click **Find file…** (v1.2.3 and later) and choose it in its new place. |
 | Mac: *"LahLah Video is damaged"* or *"cannot be verified"* | Versions before v1.1.5 were not notarized: install the latest. For an old copy, run `xattr -dr com.apple.quarantine "/Applications/LahLah Video.app"`, or use System Settings → Privacy & Security → **Open Anyway**. |
 | Windows: *"Windows protected your PC"* | **More info → Run anyway.** The install script avoids this. |
 | Windows: the window stays blank | Install the [Microsoft Edge WebView2 runtime](https://developer.microsoft.com/microsoft-edge/webview2/) (built into Windows 11). |

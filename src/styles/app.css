@@ -121,7 +121,10 @@ input[type="checkbox"] { accent-color: var(--ember); }
 .media-thumb .used { position: absolute; left: 4px; bottom: 4px; background: #fff; color: var(--ok); width: 18px; height: 18px; border-radius: 50%; font-size: 11px; display: grid; place-items: center; font-weight: 700; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }
 .media-name { font-size: 12px; padding: 6px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 500; }
 .add-plus { position: absolute; right: 6px; top: calc(100% - 62px); width: 26px; height: 26px; border-radius: 50%; border: none; background: var(--ember); color: var(--on-ember); display: none; place-items: center; box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25); }
-.media-card:hover .add-plus, .add-plus:focus-visible { display: grid; }
+.media-card.lost .media-thumb { background-blend-mode: luminosity; background-color: #55534e; }
+.find-file { border: 1px solid var(--danger-edge); background: var(--danger-soft); color: var(--danger); font-size: 12px; font-weight: 600; padding: 4px 10px; border-radius: var(--radius-md); }
+.media-card.lost .add-plus { display: none; }
+.media-card:not(.lost):hover .add-plus, .media-card:not(.lost) .add-plus:focus-visible { display: grid; }
 .remove-x { position: absolute; left: 4px; bottom: 34px; width: 20px; height: 20px; border-radius: 50%; border: none; background: var(--pill); color: var(--pill-ink); display: none; place-items: center; }
 .media-card:hover .remove-x { display: grid; }
 .effect-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
@@ -469,6 +472,11 @@ input[type="range"]:hover::-webkit-slider-thumb { background: var(--ember); }
 .empty-drop b { color: var(--ink); font-size: 16px; font-weight: 600; }
 .empty-drop svg { color: var(--ember-ink); }
 .empty-drop:hover { border-color: var(--ember); }
+.missing-notice { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 5; width: max-content; max-width: min(460px, calc(100% - 32px)); display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 20px 24px; text-align: center; background: var(--card); color: var(--ink); border: 1px solid var(--hairline-strong); border-radius: var(--radius-card); box-shadow: var(--shadow-pop); }
+.missing-notice b { font-size: 15px; overflow-wrap: anywhere; }
+.missing-notice span { color: var(--muted); }
+.missing-notice code { font-size: 12px; color: var(--muted); overflow-wrap: anywhere; }
+.missing-notice .btn { margin-top: 6px; }
 
 /* ---------- right panel: Inspector and Mixer tabs ---------- */
 .panel-tabs { flex: none; display: flex; align-items: center; justify-content: space-between; min-height: 38px; padding: 0 8px 0 6px; border-bottom: 1px solid var(--hairline); }

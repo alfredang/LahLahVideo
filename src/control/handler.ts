@@ -227,7 +227,10 @@ async function startExportJob(body: any) {
   const job: ExportJob = { id, state: "running", progress: 0, output, preset, startedAt: Date.now() };
   jobs.set(id, job);
   toast(`Exporting for ${preset.replace("_", " ")}…`);
-  const run = await startExport(p, { ...outputSize(p, quality), fps, output }, (f) => (job.progress = Number(f.toFixed(3))));
+  const run = await startExport(p, { ...outputSize(p, quality), fps, output }, (f) => (job.progress = Number(f.toFixed(3)))).catch((e) => {
+    jobs.delete(id); // it never started, so it must not stay listed as running
+    throw e;
+  });
   run.done.then((r) => {
     job.finishedAt = Date.now();
     if (r.ok) {

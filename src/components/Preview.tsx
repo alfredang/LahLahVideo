@@ -25,6 +25,8 @@ import { useRecorder } from "../lib/recorder";
 import { Btn, Icon } from "./ui";
 import { EmptyStage } from "./EmptyStage";
 import { registerMedia } from "../lib/mediaUnlock";
+import { findMissing, useMissing } from "../lib/missing";
+import { baseName, dirName } from "../lib/platform";
 import { toast } from "../lib/toast";
 
 interface Fx {
@@ -472,6 +474,8 @@ export function Preview() {
   };
 
   const full = useStore((s) => s.ui.fullscreen);
+  const missing = useMissing();
+  const lost = missing.size ? p.media.find((m) => m.path && missing.has(m.path) && p.clips.some((c) => c.mediaId === m.id && !hidden.has(c.trackId) && active(c))) : undefined;
   return (
     <div className={`preview panel ${full ? "fullscreen" : ""}`}>
       <PlayerHeader W={W} H={H} />
@@ -544,8 +548,21 @@ export function Preview() {
           </div>
           </div>
         )}
+        {lost && <MissingNotice m={lost} />}
       </div>
       <PreviewBar t={t} total={total} playing={playing} />
+    </div>
+  );
+}
+
+/** Shown over the player when the clip under the playhead is no longer where the project says. */
+function MissingNotice({ m }: { m: MediaItem }) {
+  return (
+    <div className="missing-notice" role="alert" onPointerDown={(e) => e.stopPropagation()}>
+      <b>Can't find {baseName(m.path!)}</b>
+      <span>It was moved, renamed or deleted. It used to be in:</span>
+      <code>{dirName(m.path!)}</code>
+      <Btn icon="search" label="Find file…" kind="primary" onClick={() => void findMissing(m.id)} tip="Show LahLah Video where this file is now" />
     </div>
   );
 }
