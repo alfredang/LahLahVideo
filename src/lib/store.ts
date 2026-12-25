@@ -9,6 +9,8 @@ export type LeftTab = "media" | "audio" | "text" | "captions" | "stickers" | "ef
 export type MediaSource = "local" | "claude" | "library";
 export type InspectorTab = "text" | "video" | "audio" | "speed" | "animation" | "adjust" | "transition";
 
+export type RightTab = "inspector" | "mixer" | "check";
+
 export interface UIState {
   selectedId: string | null;
   zoom: number; // timeline pixels per second
@@ -27,8 +29,10 @@ export interface UIState {
   previewAxis: boolean;
   /** The asset panel is open. Closed = a bigger player. */
   leftOpen: boolean;
-  /** The right-hand panel shows its Mixer tab instead of the Inspector tab. */
-  mixerOpen: boolean;
+  /** The tab the right-hand panel shows. */
+  rightTab: RightTab;
+  /** Boxes ticked in the quality check's "Watch it once yourself" list. */
+  watched: string[];
   /** Timeline mouse tool: pick and move, or click to cut. */
   tool: "select" | "razor";
   loop: boolean;
@@ -78,7 +82,7 @@ export const store = makeStore<State>({
   project: newProject(),
   past: [],
   future: [],
-  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, compact: false, aiOpen: false, previewAxis: false, leftOpen: true, mixerOpen: false, tool: "select", loop: false, playerZoom: "fit", exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
+  ui: { selectedId: null, zoom: 60, snapping: true, leftTab: "media", mediaSource: "local", settingsOpen: false, fullscreen: false, compact: false, aiOpen: false, previewAxis: false, leftOpen: true, rightTab: "inspector", watched: [], tool: "select", loop: false, playerZoom: "fit", exportOpen: false, commandOpen: false, helpOpen: false, dirty: false },
 });
 
 export const clock = makeStore<{ t: number; playing: boolean }>({ t: 0, playing: false });
@@ -169,7 +173,7 @@ export function setUI(patch: Partial<UIState>) {
 
 export function replaceProject(p: Project, path?: string) {
   const s = store.get();
-  store.set({ project: p, past: [], future: [], ui: { ...s.ui, selectedId: null, projectPath: path, dirty: false } });
+  store.set({ project: p, past: [], future: [], ui: { ...s.ui, selectedId: null, projectPath: path, dirty: false, watched: [] } });
   seek(0);
 }
 
@@ -259,6 +263,11 @@ export function pause() {
 export function togglePlay() {
   if (clock.get().playing) pause();
   else play();
+}
+
+/** Open the quality check in the right-hand panel. */
+export function openCheck() {
+  setUI({ compact: false, rightTab: "check" });
 }
 
 /** Media › From Claude / Higgsfield. */

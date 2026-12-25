@@ -53,6 +53,7 @@ import { toast } from "./lib/toast";
 import { addRecent, deserialise, safeFileName, serialise } from "./lib/projectio";
 import { captionsOf, checkHandoff, handoffSources, isHandoff, parseSrt, projectFromHandoff, toSrt } from "./lib/handoff";
 import { matchClipFrameRate, snapFps } from "./lib/fps";
+import { inShotOrder } from "./lib/shots";
 
 /** The clip a command acts on: the selection, else the main-track clip under the playhead. */
 export function targetClip(): Clip | null {
@@ -81,6 +82,16 @@ function addMedia(items: MediaItem[]) {
   if (setRate) toast(`Project set to ${rate} fps to match ${firstVideo!.name}`, "info", 6000);
 }
 
+/** Files imported together go in by shot number when their names have one. */
+function imported(found: MediaItem[], opts: { toTimeline?: boolean; trackId?: string }) {
+  const items = inShotOrder(found);
+  addMedia(items);
+  if (opts.toTimeline) items.forEach((m) => addToTimeline(m.id, opts.trackId));
+  const sorted = items.some((m, i) => m !== found[i]);
+  if (items.length) toast(`Imported ${items.length} file${items.length > 1 ? "s" : ""}${sorted ? ", put in shot order" : ""}`, "ok");
+  return items;
+}
+
 export async function importPaths(paths: string[], opts: { toTimeline?: boolean; trackId?: string } = {}) {
   const items: MediaItem[] = [];
   for (const path of paths) {
@@ -88,10 +99,7 @@ export async function importPaths(paths: string[], opts: { toTimeline?: boolean;
     if (m) items.push(m);
     else toast(`Skipped ${baseName(path)}: not a video, image or audio file`, "error");
   }
-  addMedia(items);
-  if (opts.toTimeline) items.forEach((m) => addToTimeline(m.id, opts.trackId));
-  if (items.length) toast(`Imported ${items.length} file${items.length > 1 ? "s" : ""}`, "ok");
-  return items;
+  return imported(items, opts);
 }
 
 export async function importFiles(files: File[], opts: { toTimeline?: boolean; trackId?: string } = {}) {
@@ -109,10 +117,7 @@ export async function importFiles(files: File[], opts: { toTimeline?: boolean; t
     if (m) items.push(m);
     else toast(`Skipped ${f.name}: not a video, image or audio file`, "error");
   }
-  addMedia(items);
-  if (opts.toTimeline) items.forEach((m) => addToTimeline(m.id, opts.trackId));
-  if (items.length) toast(`Imported ${items.length} file${items.length > 1 ? "s" : ""}`, "ok");
-  return items;
+  return imported(items, opts);
 }
 
 const ACCEPT: Record<string, string> = {
@@ -136,6 +141,16 @@ export function addToTimeline(mediaId: string, trackId?: string, at?: number) {
   const r = addMediaToTimeline(p, m, { trackId: target, at });
   apply(() => r.project);
   select(r.clip.id);
+}
+
+/** Put every video and photo that is not on the timeline yet at the end of it, in shot order. */
+export function addAllInOrder() {
+  const p = project();
+  const used = new Set(p.clips.map((c) => c.mediaId));
+  const waiting = inShotOrder(p.media.filter((m) => m.kind !== "audio" && !used.has(m.id)));
+  if (!waiting.length) return;
+  apply((q) => waiting.reduce((acc, m) => addMediaToTimeline(acc, m).project, q));
+  toast(`Added ${waiting.length} clips in order`, "ok");
 }
 
 export async function addMusic() {

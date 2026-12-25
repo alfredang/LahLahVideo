@@ -122,7 +122,7 @@ export function Header() {
         <Btn icon="save" tip={`Save project (${modKey}+S). ${saved ? `Auto-saved at ${new Date(saved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "LahLah keeps a copy as you work"}`} onClick={() => saveProject()} kind="ghost" className={ui.dirty ? "dirty" : ""} />
       </div>
       <div className="header-actions">
-        <Btn icon="panelright" kind="ghost" active={!ui.compact} tip={ui.compact ? "Show the Inspector and Mixer" : "Hide the Inspector and Mixer"} onClick={() => setUI({ compact: !ui.compact })} className="panel-toggle" />
+        <Btn icon="panelright" kind="ghost" active={!ui.compact} tip={ui.compact ? "Show the Inspector, Mixer and Check" : "Hide the Inspector, Mixer and Check"} onClick={() => setUI({ compact: !ui.compact })} className="panel-toggle" />
         <AppMenu />
         <Btn icon="export" label="Export" kind="cta" tip={`Download an MP4 or upload to YouTube, TikTok or Instagram (${modKey}+E)`} onClick={() => setUI({ exportOpen: true })} className="export-btn" />
       </div>

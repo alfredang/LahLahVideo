@@ -22,7 +22,7 @@ import {
   trackOf,
   updateClip,
 } from "../lib/project";
-import { addAtPlayhead, blockedByLock, addMusic, addToTimeline, clearCaptions, exportSrt, importDialog, importSrt, importUrls, newProjectAction, openDialog, placeAt, targetClip } from "../actions";
+import { addAllInOrder, addAtPlayhead, blockedByLock, addMusic, addToTimeline, clearCaptions, exportSrt, importDialog, importSrt, importUrls, newProjectAction, openDialog, placeAt, targetClip } from "../actions";
 import { buildDemoProject, libraryMusic } from "../lib/demo";
 import { toggleVoiceOver, useRecorder } from "../lib/recorder";
 import { isDesktop, openExternal, pickFolder, reveal } from "../lib/platform";
@@ -235,6 +235,7 @@ function MediaTab() {
 
 function YoursPanel() {
   const media = useStore((s) => s.project.media);
+  const waiting = useStore((s) => s.project.media.filter((m) => m.kind !== "audio" && !s.project.clips.some((c) => c.mediaId === m.id)).length);
   const [q, setQ] = useState("");
   const [view, setView] = useState<"grid" | "list">("grid");
   const [sort, setSort] = useState<"added" | "name" | "length">("added");
@@ -300,6 +301,7 @@ function YoursPanel() {
           </select>
         </div>
       )}
+      {waiting > 1 && <Btn icon="plus" label={`Add all ${waiting} to the timeline`} tip="Adds the videos and photos you have not used yet, in shot order" className="wide" onClick={addAllInOrder} />}
       <div className={view === "grid" ? "media-grid" : "media-list"}>
         {items.map((m) => (
           <MediaCard key={m.id} m={m} list={view === "list"} />

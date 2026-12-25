@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { apply, project, setUI, useStore } from "../lib/store";
+import { apply, openCheck, project, setUI, useStore } from "../lib/store";
+import { useCheck } from "../lib/check";
 import { outputSize } from "../export/ffmpeg";
 import { ExportJob, startExport } from "../export/run";
 import { defaultExportDir, fileExists, isDesktop, joinPath, openExternal, pickSavePath, reveal } from "../lib/platform";
@@ -9,6 +10,7 @@ import { DESTINATIONS, DestId, hashtags, isYoutube, Privacy, youtubeTitle } from
 import { useYoutube, youtube } from "../lib/youtube";
 import { toast } from "../lib/toast";
 import { saveProject } from "../actions";
+import { CheckSummary } from "./Check";
 import { Btn, Icon, Modal, Seg } from "./ui";
 
 type Quality = "720p" | "1080p" | "4k";
@@ -45,6 +47,7 @@ export function ExportDialog() {
   const direct = toYoutube && !!yt?.connected;
   const size = outputSize(p, quality);
   const total = totalDuration(p);
+  const checks = useCheck();
 
   const close = () => {
     if (busy) return;
@@ -287,6 +290,12 @@ export function ExportDialog() {
               <span>Exporting needs the LahLah Video desktop app. Save this project here, then open it in the app.</span>
               <Btn icon="save" label="Save project" onClick={() => saveProject()} />
               <Btn icon="link" label="Get the app" onClick={() => openExternal("https://github.com/alfredang/LahLahVideo#1-minute-install")} />
+            </div>
+          )}
+          {!busy && stage !== "done" && (
+            <div className="export-check">
+              <CheckSummary items={checks} />
+              <Btn label="See the check" tip="Close this and open the quality check" onClick={() => (close(), openCheck())} />
             </div>
           )}
           <div className="export-foot">

@@ -34,6 +34,7 @@ export type Command =
   | { kind: "flip"; axis: "h" | "v" }
   | { kind: "rotate"; deg: number }
   | { kind: "auto-captions" }
+  | { kind: "check" }
   | { kind: "background"; type: "blur" | "color" }
   | { kind: "help" };
 
@@ -202,6 +203,7 @@ export const EXAMPLES = [
   "export for TikTok",
   "export for YouTube in 4K",
   "save project",
+  "check my video",
 ];
 
 function ok(command: Command, say: string): ParseResult {
@@ -244,6 +246,8 @@ export function parseCommand(raw: string): ParseResult {
   if (/^(save|save (the )?project|save (it|my work)|save video project)$/.test(s)) return ok({ kind: "save" }, "Saving project");
   if (/^open( (a |the )?(project|file|hand-?off))?$/.test(s)) return ok({ kind: "open" }, "Open a project");
   if (/\b(auto[- ]?captions?|generate captions|transcribe)\b/.test(s)) return ok({ kind: "auto-captions" }, "Auto-captions");
+
+  if (/^(run |open |do )?(a |the |my )?quality (check|control)$|^check( (my|the|this|over|on))?( video| movie| edit| episode| project| timeline| quality| it)?( for (problems|mistakes|errors))?$/.test(s)) return ok({ kind: "check" }, "Quality check");
 
   // ----- export -----
   if (/^(export|render|publish|download)\b/.test(s)) {

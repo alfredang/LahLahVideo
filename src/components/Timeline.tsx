@@ -181,7 +181,7 @@ export function Timeline() {
           { label: "Play backwards", icon: "reverse", off: !videoSel, run: () => void reverseClip() },
           { label: "Separate the sound", icon: "detach", off: !videoSel, run: separateAudio },
           null,
-          { label: "Crop", icon: "crop", off: !mediaSel, run: () => setUI({ compact: false, mixerOpen: false, inspectorTab: "video", inspectorSection: "crop" }) },
+          { label: "Crop", icon: "crop", off: !mediaSel, run: () => setUI({ compact: false, rightTab: "inspector", inspectorTab: "video", inspectorSection: "crop" }) },
           { label: "Mirror", icon: "mirror", off: !visualSel, run: () => turn((t) => ({ flipH: !t.flipH })) },
           { label: "Rotate 90°", icon: "rotate", off: !visualSel, run: () => turn((t) => ({ rotation: (t.rotation + 90) % 360 })) },
           null,
@@ -529,7 +529,7 @@ function TrackRow({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => {
                     e.stopPropagation();
-                    setUI({ selectedId: c.id, compact: false, mixerOpen: false, inspectorTab: "transition" });
+                    setUI({ selectedId: c.id, compact: false, rightTab: "inspector", inspectorTab: "transition" });
                   }}
                 >
                   <Icon name="transition" size={13} />

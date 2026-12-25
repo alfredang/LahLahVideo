@@ -202,7 +202,7 @@ export function addCaption(p: Project, start: number, end: number, text: string)
     type: "text",
     text: makeTextStyle(text, "caption"),
   };
-  clip.transform.y = p.aspect === "16:9" ? 0.38 : 0.28;
+  clip.transform.y = p.aspect === "16:9" ? 0.38 : 0.24; // above the buttons and caption of a phone app
   return touch({ ...p, clips: [...p.clips, clip] });
 }
 

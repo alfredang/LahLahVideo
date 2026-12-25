@@ -31,19 +31,39 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-/** Draw a text style at scale k (k = output pixels per reference pixel). maxWidth is in reference px. */
-export function drawText(style: TextStyle, k: number, maxWidth: number): HTMLCanvasElement {
+let probe: CanvasRenderingContext2D | null = null;
+
+/** Lines and box size of a text style at scale k. */
+function layoutText(style: TextStyle, k: number, maxWidth: number) {
   const size = Math.max(8, style.size * k);
   const font = `${style.italic ? "italic " : ""}${style.bold ? "700" : "500"} ${size}px ${style.font}`;
-  const probe = document.createElement("canvas").getContext("2d")!;
+  probe ??= document.createElement("canvas").getContext("2d")!;
   probe.font = font;
   const lines = wrap(probe, style.content || " ", maxWidth * k);
   const lineH = size * 1.2;
-  const textW = Math.max(...lines.map((l) => probe.measureText(l).width), size);
+  const textW = Math.max(...lines.map((l) => probe!.measureText(l).width), size);
   const pad = style.bg ? size * 0.35 : style.stroke ? size * 0.12 : size * 0.05;
+  return { size, font, lines, lineH, pad, w: Math.ceil(textW + pad * 2), h: Math.ceil(lineH * lines.length + pad * 2) };
+}
+
+const boxes = new WeakMap<TextStyle, { canvasW: number; w: number; h: number }>();
+
+/** Size of a text clip on the reference canvas, without drawing it (the quality check asks for every caption). */
+export function textBox(style: TextStyle, canvasW: number): { w: number; h: number } {
+  const hit = boxes.get(style);
+  if (hit?.canvasW === canvasW) return hit;
+  const { w, h } = layoutText(style, 1, canvasW * 0.88);
+  const v = { canvasW, w, h };
+  boxes.set(style, v);
+  return v;
+}
+
+/** Draw a text style at scale k (k = output pixels per reference pixel). maxWidth is in reference px. */
+export function drawText(style: TextStyle, k: number, maxWidth: number): HTMLCanvasElement {
+  const { size, font, lines, lineH, pad, w, h } = layoutText(style, k, maxWidth);
   const c = document.createElement("canvas");
-  c.width = Math.ceil(textW + pad * 2);
-  c.height = Math.ceil(lineH * lines.length + pad * 2);
+  c.width = w;
+  c.height = h;
   const ctx = c.getContext("2d")!;
   if (style.bg) {
     ctx.fillStyle = style.bg;

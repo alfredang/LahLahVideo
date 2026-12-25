@@ -531,6 +531,28 @@ fieldset.insp-body:disabled { opacity: 0.5; }
 .mix-row label { display: flex; flex-direction: column; gap: 4px; font-weight: 500; }
 .mix-row.muted label, .mix-row.muted .slider-value { opacity: 0.45; }
 
+/* ---------- quality check ---------- */
+.check-sum { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.check-sum svg { flex: none; }
+.check-sum.fix svg { color: var(--danger); }
+.check-sum.ok svg { color: var(--ok); }
+.check-body > .check-sum { margin: 12px 0 8px; padding: 9px 11px; border-radius: var(--radius-item); background: var(--select); }
+.check-body > .check-sum.fix { background: var(--danger-soft); }
+.check-body > .check-sum.ok { background: var(--ok-soft); }
+.check-list { list-style: none; margin: 0; padding: 0; }
+.check-item { padding: 4px 0 8px; border-bottom: 1px solid var(--hairline); }
+.check-item .check-text { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 8px; width: 100%; border: none; background: none; border-radius: var(--radius-badge); padding: 5px 4px; text-align: left; line-height: 1.4; overflow-wrap: anywhere; }
+.check-item button.check-text:hover { background: var(--hover); }
+.check-item b { display: block; font-weight: 600; }
+.check-item small { display: block; margin-top: 2px; font-size: 12px; color: var(--muted); }
+.check-item svg { margin-top: 1px; color: var(--ember-ink); }
+.check-item.fix svg { color: var(--danger); }
+.check-item.ok svg { color: var(--ok); }
+.check-item.ok { border: none; padding: 0; }
+.check-item.ok b { font-weight: 400; }
+.check-item > .btn { margin: 2px 0 0 28px; min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+.export-check { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 14px; padding: 8px 8px 8px 12px; border: 1px solid var(--hairline); border-radius: var(--radius-item); }
+
 /* ---------- timeline ---------- */
 .tl-toolbar { display: flex; align-items: center; gap: 8px; padding: 3px 8px; border-bottom: 1px solid var(--hairline); overflow-x: auto; scrollbar-width: none; }
 .tl-toolbar::-webkit-scrollbar { display: none; }

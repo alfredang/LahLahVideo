@@ -95,6 +95,8 @@ describe("parseCommand", () => {
     expect(cmd("flip")).toEqual({ kind: "flip", axis: "h" });
     expect(cmd("auto captions")).toEqual({ kind: "auto-captions" });
     expect(cmd("help")).toEqual({ kind: "help" });
+    for (const s of ["check my video", "Video, check my video.", "quality check", "run a quality check", "check", "check for problems", "check this episode"]) expect(cmd(s), s).toEqual({ kind: "check" });
+    expect(cmd("add sticker check")).toMatchObject({ kind: "sticker" });
   });
 
   it("fails politely with suggestions", () => {

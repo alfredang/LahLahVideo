@@ -1,6 +1,6 @@
 // Runs a parsed command against the editor.
 import { Command, parseCommand } from "./parse";
-import { apply, clock, pause, play, project, redo, seek, setUI, undo, ui } from "../lib/store";
+import { apply, clock, openCheck, pause, play, project, redo, seek, setUI, undo, ui } from "../lib/store";
 import {
   addSticker,
   addText,
@@ -18,6 +18,8 @@ import {
 import { addMusic, blockedByLock, deleteSelected, duplicateSelected, importDialog, openDialog, saveProject, select, selectRelative, splitHere, targetClip } from "../actions";
 import { toggleVoiceOver } from "../lib/recorder";
 import { toast } from "../lib/toast";
+import { runCheck } from "../lib/check";
+import { summary } from "../lib/quality";
 
 export function runText(text: string): { ok: boolean; message: string } {
   const r = parseCommand(text);
@@ -197,6 +199,10 @@ export function execute(cmd: Command): string | undefined {
     case "auto-captions":
       setUI({ leftTab: "captions" });
       return "Open Captions to run auto-captions";
+    case "check":
+      openCheck();
+      setUI({ commandOpen: false });
+      return summary(runCheck());
     case "help":
       setUI({ helpOpen: true });
       return;
