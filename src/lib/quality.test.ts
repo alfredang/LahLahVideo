@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { captionsIntoSafeArea, CheckItem, checkProject, CheckOptions, profileOf, ProfileId, PROFILES, setProfile, summary, trimToPicture } from "./quality";
 import { addCaption, addMediaToTimeline, addText, clipEnd, layoutMain, newProject, setAspect, splitClip, totalMain, trimClip, updateClip } from "./project";
+import { putCover, putCredits } from "./bookends";
 import { AspectId, Clip, MediaItem, Project } from "./types";
 
 const shot = (i: number, duration: number, o: Partial<MediaItem> = {}): MediaItem => ({ id: `m${i}`, name: `shot-${i}.mp4`, kind: "video", url: "", path: `/v/shot-${i}.mp4`, duration, width: 1080, height: 1920, hasAudio: false, ...o });
@@ -219,6 +220,17 @@ describe("quality check", () => {
     const talk = addSound(build([30, 30], { media: { hasAudio: true } }), "music", "music", 0, 60);
     expect(run(talk, "music-level").level).toBe("look");
     expect(has(updateClip(talk, talk.clips.find((c) => c.type === "audio")!.id, { volume: 0.2 }), "music-level")).toBe(false);
+  });
+
+  it("measures the story without its cover and credits, and knows joined episodes", () => {
+    const pic = (id: string): MediaItem => ({ id, name: `${id}.png`, kind: "image", url: "", path: `/${id}.png`, duration: 0, width: 1080, height: 1920 });
+    const dressed = putCredits(putCover(good(), pic("cover"), 1).project, pic("credits"), 6).project;
+    expect(run(dressed, "length").level).toBe("ok");
+    expect(run(putCredits(build([30, 20]), pic("credits"), 12).project, "length").title).toContain("without the cover and credits");
+    const joined = build([60, 60, 60, 60], { aspect: "16:9" });
+    const flagged = checkProject(joined, "series").filter((x) => x.level !== "ok").map((x) => x.id);
+    for (const id of ["shape", "length", "captions", "long-shots", "hook"]) expect(flagged).not.toContain(id);
+    expect(run(build([900, 60]), "length", "series").detail).toContain("playlist");
   });
 
   it("knows what a video is for", () => {

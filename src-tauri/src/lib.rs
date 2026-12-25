@@ -1,11 +1,13 @@
 // LahLah Video desktop shell. The editor is the React app in ../src; this file wires up the
 // plugins it needs (files, dialogs, the bundled FFmpeg sidecar, web downloads, opening links and
 // folders, lahlahvideo:// deep links), the local control API in control.rs and the AI panel's
-// Claude Code / Codex launcher in agent.rs, and direct YouTube uploads in youtube.rs.
+// Claude Code / Codex launcher in agent.rs, direct YouTube uploads in youtube.rs, and posting to
+// several networks at once through SocialPost in socialpost.rs.
 
 mod agent;
 mod control;
 mod media;
+mod socialpost;
 mod youtube;
 
 use tauri::Manager;
@@ -48,7 +50,14 @@ pub fn run() {
             youtube::youtube_connect,
             youtube::youtube_disconnect,
             youtube::youtube_upload,
-            youtube::youtube_cancel
+            youtube::youtube_cancel,
+            socialpost::socialpost_status,
+            socialpost::socialpost_configure,
+            socialpost::socialpost_forget,
+            socialpost::socialpost_profiles,
+            socialpost::socialpost_publish,
+            socialpost::socialpost_result,
+            socialpost::socialpost_cancel
         ])
         .setup(|app| {
             // macOS registers the scheme from Info.plist; Windows and Linux register at runtime.
@@ -61,6 +70,7 @@ pub fn run() {
             app.manage(handle);
             app.manage(agent::AgentState::default());
             app.manage(youtube::YoutubeState::default());
+            app.manage(socialpost::SocialpostState::default());
             agent::watch_voice(app.handle());
             Ok(())
         })

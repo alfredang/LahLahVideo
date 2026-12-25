@@ -1,9 +1,10 @@
 // The quality check: what can be measured on the timeline before a video goes out. Pure.
 // It cannot see the picture or hear the sound, so WATCH_ONCE lists what a person has to judge.
+import { isCard } from "./bookends";
 import { AspectId, Clip, Project } from "./types";
 import { canvasSize, clipEnd, clipsOnTrack, continuousRuns, fmtTime, interpolateKeyframes, isLocked, layoutMain, mainTrack, mediaOf, round3, setAspect, totalDuration, totalMain, touch, trackOf } from "./project";
 
-export type ProfileId = "microdrama" | "short" | "youtube" | "advert" | "training";
+export type ProfileId = "microdrama" | "short" | "youtube" | "advert" | "training" | "series";
 
 export interface Profile {
   id: ProfileId;
@@ -47,6 +48,10 @@ export const PROFILES: Profile[] = [
     id: "training", label: "Training or explainer", shapes: ["16:9"], why: "Learners mostly watch on a laptop or a classroom screen.",
     length: [30, 600], tooLong: "Split it into shorter lessons, one idea each.", tooShort: "Check that every step is shown.",
   },
+  {
+    id: "series", label: "Episodes joined together", shapes: ["9:16", "16:9", "1:1", "4:5"], why: "",
+    length: [0, 900], tooLong: "YouTube takes videos over 15 minutes only from a verified account. Verify yours first, or keep the episodes as a playlist.", tooShort: "",
+  },
 ];
 
 export const profileById = (id: ProfileId): Profile => PROFILES.find((x) => x.id === id)!;
@@ -59,6 +64,7 @@ export function profileOf(p: Pick<Project, "platform" | "aspect">): ProfileId {
   if (s === "youtube") return "youtube";
   if (/^(advert|ad|ads)$/.test(s)) return "advert";
   if (/^(training|explainer)$/.test(s)) return "training";
+  if (s === "series") return "series";
   return p.aspect === "16:9" ? "youtube" : p.aspect === "9:16" ? "short" : "advert";
 }
 
@@ -170,6 +176,8 @@ export function checkProject(p: Project, profileId: ProfileId, opts: CheckOption
   const name = (c: Clip) => quote(c.label ?? mediaOf(p, c)?.name ?? c.text?.content ?? typeName[c.type]);
   const track = mainTrack(p);
   const main = clipsOnTrack(p, track.id);
+  // The cover, episode cards and credits are not shots, so the rules for shots skip them.
+  const story = main.filter((c) => !isCard(c));
   const { w: W, h: H } = canvasSize(p);
   const total = totalDuration(p);
 
@@ -179,12 +187,13 @@ export function checkProject(p: Project, profileId: ProfileId, opts: CheckOption
   else add("shape", "fix", `The shape is ${p.aspect}, not ${want}`, prof.why, { fix: { label: `Make it ${want}`, run: (q) => setAspect(q, want) } });
 
   const [min, max] = prof.length;
+  const told = round3(total - main.filter(isCard).reduce((t, c) => t + c.duration, 0));
   // Micro drama is made to a set length; for the rest, length is advice.
   const strict: Level = profileId === "microdrama" ? "fix" : "look";
   const aim = prof.target && `The course target is ${prof.target[0]} to ${prof.target[1]} seconds.`;
   if (total > max + EDGE) add("length", strict, `It is long: ${fmtTime(total)}`, [prof.tooLong, aim].filter(Boolean).join(" "));
   else if (total < min - EDGE) add("length", strict, `It is short: ${fmtTime(total)}`, [prof.tooShort, aim].filter(Boolean).join(" "));
-  else if (prof.target && (total < prof.target[0] - EDGE || total > prof.target[1] + EDGE)) add("length", "look", `It runs ${fmtTime(total)}`, `That works for a micro drama. ${aim}`);
+  else if (prof.target && (told < prof.target[0] - EDGE || told > prof.target[1] + EDGE)) add("length", "look", `It runs ${fmtTime(told)}${told < total ? " without the cover and credits" : ""}`, `That works for a micro drama. ${aim}`);
   else add("length", "ok", `The length is fine: ${fmtTime(total)}`);
 
   // ---------- picture ----------
@@ -208,12 +217,12 @@ export function checkProject(p: Project, profileId: ProfileId, opts: CheckOption
     if (!over.length) add("overhang", "ok", "Everything ends with the last shot");
 
     // Cuts that carry straight on in the same recording look like one shot.
-    const shots = continuousRuns(main).map((run) => ({ first: run[0], length: clipEnd(run[run.length - 1]) - run[0].start }));
-    if (prof.hook) {
+    const shots = continuousRuns(story).map((run) => ({ first: run[0], length: clipEnd(run[run.length - 1]) - run[0].start }));
+    if (prof.hook && shots.length) {
       if (shots[0].length > prof.hook + EDGE) add("hook", "look", `The first shot lasts ${secs(shots[0].length)}`, `Cut away within ${prof.hook} seconds, or people scroll on.`, on(shots[0].first));
       else add("hook", "ok", `The first shot is quick: ${secs(shots[0].length)}`);
     }
-    if (prof.longestShot) {
+    if (prof.longestShot && shots.length) {
       const long = shots.filter((s) => s.length > prof.longestShot! + EDGE);
       if (long.length) add("long-shots", "look", `${many(long.length, "shot")} over ${prof.longestShot} seconds`, `${places(long.map((s) => s.first))} Cut in a close-up or a reaction.`, on(long[0].first));
       else add("long-shots", "ok", `No shot is over ${prof.longestShot} seconds`);
@@ -222,7 +231,7 @@ export function checkProject(p: Project, profileId: ProfileId, opts: CheckOption
     if (tiny.length) add("slivers", "look", `${many(tiny.length, "shot")} shorter than half a second`, `${places(tiny)} Often a leftover from a cut. Delete it if you did not mean it.`, on(tiny[0]));
     else add("slivers", "ok", "No leftover slivers");
 
-    const sized = main.flatMap((c) => {
+    const sized = story.flatMap((c) => {
       const m = mediaOf(p, c);
       if (!m?.width || !m.height) return [];
       const { l, t, r, b } = c.transform.crop;
@@ -250,7 +259,9 @@ export function checkProject(p: Project, profileId: ProfileId, opts: CheckOption
   const shown = p.tracks.filter((t) => t.type === "caption" && !t.hidden);
   const byTrack = shown.map((t) => clipsOnTrack(p, t.id).filter((c) => c.text?.content.trim()));
   const caps = byTrack.flat().sort((a, b) => a.start - b.start);
-  if (!caps.length) add("captions", "look", "There are no captions", "Many people watch with the sound off. Open Captions to type them or import an SRT file.");
+  // Joined episodes carry their captions in the picture already.
+  if (!caps.length && profileId === "series") add("captions", "ok", "Captions come with the episodes");
+  else if (!caps.length) add("captions", "look", "There are no captions", "Many people watch with the sound off. Open Captions to type them or import an SRT file.");
   else {
     add("captions", "ok", `It has captions: ${caps.length}`);
     const out = caps.filter((c) => captionShift(p, c, box) !== 0);
