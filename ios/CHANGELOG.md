@@ -1,5 +1,11 @@
 # Changelog: LahLah Video for iPhone and iPad
 
+## [1.1] build 2
+
+- Create, Videos and Settings are now one tap away in the bottom navigation.
+- Choose a Light, Dark or System theme in Settings. Light is the default.
+- A warmer light theme: paper background, dark ink and ember orange.
+
 ## [1.0] build 1
 
 - First release: import clips, photos and sound, then split, trim, reorder and change speed.

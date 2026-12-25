@@ -25,7 +25,7 @@ A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLa
 | **Mac**, Intel | [LahLahVideo_x64.dmg](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64.dmg) | Open it and drag LahLah Video into Applications |
 | **Windows** 10 or 11 | [LahLahVideo_x64-setup.exe](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64-setup.exe) | Run it. If Windows asks, click **More info → Run anyway** |
 
-**iPhone, iPad and Android:** native apps are coming, with [fewer features than the desktop app](#what-the-phone-and-tablet-apps-do-not-have). Both are in review: the Android app at Google Play, and the iPhone and iPad app at the App Store, submitted on 25 December 2026 (source in [`ios/`](ios/)).
+**iPhone, iPad and Android:** native apps are coming, with [fewer features than the desktop app](#what-the-phone-and-tablet-apps-do-not-have). Both are in review, not in the stores yet: version 1.1 of the [Android app](https://github.com/alfredang/lahlahvideoapp_android) at Google Play, and version 1.0 of the iPhone and iPad app at the App Store, with 1.1 to follow (source in [`ios/`](ios/)). Version 1.1 adds Create, Videos and Settings tabs, and a light, dark or system theme.
 
 <sub>These links always give you the newest release. Not sure which Mac you have? Apple menu › About This Mac: "Apple M…" means Apple silicon. Or use the [1-minute install](#1-minute-install) line, which picks for you.</sub>
 

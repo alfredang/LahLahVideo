@@ -4,12 +4,15 @@ import UniformTypeIdentifiers
 
 extension UTType { static let lahlah = UTType(exportedAs: "com.tertiaryinfotech.lahlahvideo.project", conformingTo: .json) }
 
+/// The bottom navigation: make a video, find one you made, change settings.
 struct HomeView: View {
+    enum Tab: Hashable { case create, videos, settings }
+    @AppStorage(Appearance.key) private var appearance = Appearance.light
+    @State private var tab = Tab.create
     @State private var projects: [Project] = []
     @State private var editor: EditorModel?
     @State private var picks: [PhotosPickerItem] = []
     @State private var importing = false
-    @State private var about = false
     @State private var busy: String?
     @State private var message: String?
     @State private var renaming: Project?
@@ -17,30 +20,42 @@ struct HomeView: View {
     @State private var deleting: Project?
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    start
-                    if !projects.isEmpty {
+        TabView(selection: $tab) {
+            page("LahLah Video") {
+                start
+                if !projects.isEmpty {
+                    HStack {
                         Text("Your videos").font(.title3.bold())
-                        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)], spacing: 18) {
-                            ForEach(projects) { p in card(p) }
-                        }
+                        Spacer()
+                        if projects.count > recent { Button("See all") { tab = .videos }.accessibilityIdentifier("see-all") }
                     }
+                    grid(Array(projects.prefix(recent)))
                 }
-                .padding(20).frame(maxWidth: 900).frame(maxWidth: .infinity)
             }
-            .background(Brand.back)
-            .navigationTitle("LahLah Video")
-            .toolbar { Button { about = true } label: { Image(systemName: "info.circle") }.accessibilityLabel("About") }
+            .tabItem { Label("Create", systemImage: "plus.square.fill") }.tag(Tab.create)
+
+            page("Videos") {
+                if projects.isEmpty {
+                    ContentUnavailableView {
+                        Label("No videos yet", systemImage: "film.stack")
+                    } description: { Text("Videos you make are kept here.") } actions: {
+                        Button("Make a video") { tab = .create }.buttonStyle(EmberButton())
+                    }
+                    .padding(.top, 60)
+                } else { grid(projects) }
+            }
+            .tabItem { Label("Videos", systemImage: "film.stack.fill") }.tag(Tab.videos)
+
+            SettingsView(appearance: $appearance)
+                .tabItem { Label("Settings", systemImage: "gearshape.fill") }.tag(Tab.settings)
         }
+        .background(WindowAppearance(appearance: appearance))
         .foregroundStyle(Brand.ink)
         .onAppear(perform: launch)
         .onOpenURL { open($0) }
         .onChange(of: picks) { _, items in if !items.isEmpty { Task { await create(items) } } }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.json, .lahlah, .folder]) { if case .success(let u) = $0 { open(u) } }
         .fullScreenCover(item: Binding(get: { editor.map(Opened.init) }, set: { if $0 == nil { editor = nil; reload() } })) { EditorView(model: $0.model) }
-        .sheet(isPresented: $about) { AboutView() }
         .overlay { if let busy { BusyView(text: busy) } }
         .alert("LahLah Video", isPresented: Binding(get: { message != nil }, set: { if !$0 { message = nil } })) { Button("OK") {} } message: { Text(message ?? "") }
         .alert("Rename video", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
@@ -55,6 +70,20 @@ struct HomeView: View {
 
     private struct Opened: Identifiable { let model: EditorModel; var id: ObjectIdentifier { ObjectIdentifier(model) } }
 
+    private let recent = 4
+
+    private func page(_ title: String, @ViewBuilder _ content: () -> some View) -> some View {
+        NavigationStack {
+            ScrollView { VStack(alignment: .leading, spacing: 24, content: content).padding(20).frame(maxWidth: 900).frame(maxWidth: .infinity) }
+                .background(Brand.back)
+                .navigationTitle(title)
+        }
+    }
+
+    private func grid(_ items: [Project]) -> some View {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 220), spacing: 14)], spacing: 18) { ForEach(items) { card($0) } }
+    }
+
     private var start: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Cut your clips into a video").font(.title2.bold())
@@ -67,7 +96,7 @@ struct HomeView: View {
                 Button { importing = true } label: { Label("Open file", systemImage: "folder").frame(maxWidth: .infinity) }.accessibilityIdentifier("open-file")
                 Button { Task { await demo() } } label: { Label("Try the demo", systemImage: "play.rectangle").frame(maxWidth: .infinity) }.accessibilityIdentifier("demo")
             }
-            .buttonStyle(.bordered).controlSize(.large)
+            .font(.subheadline.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7).buttonStyle(.bordered).controlSize(.large)
             Text("Open file reads a LahLah Video project, or a lahlah-edit.json from Claude. If its clips sit beside it, choose the folder.")
                 .font(.footnote).foregroundStyle(Brand.muted)
         }
@@ -183,25 +212,34 @@ struct BusyView: View {
     }
 }
 
-struct AboutView: View {
-    @Environment(\.dismiss) private var dismiss
+struct SettingsView: View {
+    @Binding var appearance: Appearance
     private var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "" }
     var body: some View {
         NavigationStack {
             List {
-                Section { LabeledContent("Version", value: version); Text("Your clips stay on this device. LahLah Video has no account and collects no data.") }
-                Section("With LahLah Video for Mac and Windows") {
-                    Text("Projects use the same file format. Share a project file from its menu, open it on the other device, then use Replace to point each clip at its video.")
-                    Link("Get the desktop app", destination: URL(string: "https://github.com/alfredang/LahLahVideo")!)
+                Group {
+                    Section("Theme") {
+                        Picker("Theme", selection: $appearance) { ForEach(Appearance.allCases) { Text($0.title).tag($0) } }
+                            .pickerStyle(.segmented).labelsHidden().accessibilityIdentifier("theme")
+                        if appearance == .system { Text("Follows the light or dark setting of this device.").font(.footnote).foregroundStyle(Brand.muted) }
+                    }
+                    Section("With LahLah Video for Mac and Windows") {
+                        Text("Projects use the same file format. Share a project file from its menu, open it on the other device, then use Replace to point each clip at its video.")
+                        Link("Get the desktop app", destination: URL(string: "https://github.com/alfredang/LahLahVideo")!).foregroundStyle(Brand.emberInk)
+                    }
+                    Section("About") {
+                        LabeledContent("Version", value: version)
+                        Text("Your clips stay on this device. LahLah Video has no account and collects no data.")
+                        Link("Privacy policy", destination: URL(string: "https://www.tertiaryinfotech.com/privacy")!).foregroundStyle(Brand.emberInk)
+                        Link("Terms", destination: URL(string: "https://www.tertiaryinfotech.com/terms")!).foregroundStyle(Brand.emberInk)
+                        Text("Made by Tertiary Infotech Academy Pte Ltd, Singapore.").foregroundStyle(Brand.muted)
+                    }
                 }
-                Section {
-                    Link("Privacy policy", destination: URL(string: "https://www.tertiaryinfotech.com/privacy")!)
-                    Link("Terms", destination: URL(string: "https://www.tertiaryinfotech.com/terms")!)
-                }
-                Section { Text("Made by Tertiary Infotech Academy Pte Ltd, Singapore.").foregroundStyle(Brand.muted) }
+                .listRowBackground(Brand.panel)
             }
-            .navigationTitle("About").navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Done") { dismiss() } }
+            .scrollContentBackground(.hidden).background(Brand.back)
+            .navigationTitle("Settings")
         }
     }
 }

@@ -2,6 +2,13 @@ import XCTest
 @testable import LahLah_Video
 
 final class CoreTests: XCTestCase {
+    func testThemeIsLightUntilChosen() {
+        XCTAssertEqual(Appearance.light.style, .light)
+        XCTAssertEqual(Appearance.dark.style, .dark)
+        XCTAssertEqual(Appearance.system.style, .unspecified)
+        XCTAssertEqual(Appearance.allCases.map(\.title), ["Light", "Dark", "System"])
+    }
+
     func video(_ d: Double, _ name: String = "a.mp4") -> MediaItem { MediaItem(name: name, kind: .video, duration: d, width: 1080, height: 1920, hasAudio: true) }
 
     func testMainTrackIsMagneticAndTransitionsOverlap() {
