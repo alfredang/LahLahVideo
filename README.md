@@ -6,7 +6,7 @@
 
 **Your Higgsfield clips, cut into a TikTok in ten minutes. Say "split here" and it splits.**
 
-A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLah Voice](https://github.com/alfredang/lahlahvoiceapp). Built for the WSQ course *Agentic AI for Video Creation* by Tertiary Infotech Academy. Claude can drive it too.
+A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLah Voice](https://github.com/alfredang/lahlahvoiceapp). Built by Tertiary Infotech Academy for its courses *Agentic AI for Video Creation* (WSQ) and *Create Micro Drama with AI*. Claude can drive it too.
 
 [![Release](https://img.shields.io/github/v/release/alfredang/LahLahVideo?label=download&color=e8743b)](https://github.com/alfredang/LahLahVideo/releases/latest)
 [![CI](https://github.com/alfredang/LahLahVideo/actions/workflows/ci.yml/badge.svg)](https://github.com/alfredang/LahLahVideo/actions/workflows/ci.yml)
@@ -25,7 +25,7 @@ A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLa
 | **Mac**, Intel | [LahLahVideo_x64.dmg](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64.dmg) | Open it and drag LahLah Video into Applications |
 | **Windows** 10 or 11 | [LahLahVideo_x64-setup.exe](https://github.com/alfredang/LahLahVideo/releases/latest/download/LahLahVideo_x64-setup.exe) | Run it. If Windows asks, click **More info → Run anyway** |
 
-**iPhone, iPad and Android:** native apps are coming. The Android app is in review at Google Play; the iPhone and iPad app is built and will be submitted to the App Store next (source in [`ios/`](ios/)).
+**iPhone, iPad and Android:** native apps are coming, with [fewer features than the desktop app](#what-the-phone-and-tablet-apps-do-not-have). The Android app is in review at Google Play; the iPhone and iPad app is built and will be submitted to the App Store next (source in [`ios/`](ios/)).
 
 <sub>These links always give you the newest release. Not sure which Mac you have? Apple menu › About This Mac: "Apple M…" means Apple silicon. Or use the [1-minute install](#1-minute-install) line, which picks for you.</sub>
 
@@ -33,7 +33,7 @@ A free, CapCut-style video editor for Mac and Windows, from the makers of [LahLa
 
 ![LahLah Video: your videos on the left, player in the middle, Inspector on the right, timeline below, with the Kopi & Coins demo open](docs/screenshot-editor.png)
 
-Drop an MP4 anywhere on the window and start cutting. The layout is the one every editor knows: **your videos and effects** on the left, the **player** in the middle, the **Inspector** and **Mixer** as two tabs on the right, the **timeline** along the bottom, and one orange **Export** button. The **AI assistant** folds out on the far left. Close any panel for a bigger player. Light, dark or system theme, shortcuts and settings, under the gear icon.
+Drop an MP4 anywhere on the window and start cutting. The layout is the one every editor knows: **your videos and effects** on the left, the **player** in the middle, the **Inspector**, **Mixer** and **Check** as three tabs on the right, the **timeline** along the bottom, and one orange **Export** button. The **AI assistant** folds out on the far left. Close any panel for a bigger player. Light, dark or system theme, shortcuts and settings, under the gear icon.
 
 ## Where LahLah Video fits
 
@@ -97,14 +97,33 @@ The Mac app is signed with an Apple Developer ID and notarized. The Windows inst
 | **Pick the right shape** | 9:16 for TikTok, Shorts and Reels; 16:9 for YouTube; 1:1; 4:5. Fill the empty space with a blurred copy of the clip or a solid colour. |
 | **Move and style each clip** | Drag it on the preview. Position, size, rotate, flip, crop, opacity, speed from 0.25× to 4×, volume, mute, fade in and out, typed values when a slider is not exact enough, and keyframes for position, size and opacity (plus one-click Ken Burns zoom, Pop in, Slide up). |
 | **Join shots** | Cut, crossfade, zoom, dip to black, flash, slides and wipes in four directions, and circle open and close, between any two clips or across the whole video in one click. |
+| **Shots in order** | Import a folder of shots named by scene and shot (`ep01-shot-01`, `S01-SH02`) and press **Add all to the timeline**: they land in shot order, 2 before 10. |
 | **Colour** | Brightness, contrast, saturation, temperature, vignette, blur, sharpen, film grain, hue and negative, plus eight looks: Kopi Warm, Shiok Pop, Noir, Vintage, Cool Night, Soft Film, Golden Hour and Original. |
 | **Words on screen** | Text styles (TikTok bold, Yellow pop, Neon night…), left, middle and right lower thirds, a captions track you can edit line by line, SRT import and export, and optional auto-captions with your own OpenAI key. |
 | **Sound** | Real waveforms, a mixer with a fader for each track, background music, sound effects, voice-over recorded from your mic while the video plays, and music that ducks under your voice on export. |
 | **Stickers** | 24 emoji stickers, from 🔥 to 🇸🇬. |
+| **Check it before you post** | The **Check** tab finds gaps, long shots, captions outside the safe area, loud music under a voice and missing files, and fixes several in one click ([how](#check-it-before-you-post)). |
+| **Make it a series** | Join episodes into one video or a playlist, add a cover and roll the end credits ([how](#episodes-cover-and-end-credits)). |
 | **Export and share** | Download the MP4, or send it to YouTube, YouTube Shorts, TikTok or Instagram Reels ([how](#share-to-youtube-tiktok-and-instagram)). MP4 (H.264 + AAC) at 720p, 1080p or 4K and 24, 30 or 60 fps, with a progress bar. Files land in `Movies/LahLah Video` (Mac) or `Videos\LahLah Video` (Windows) unless you pick another folder. |
 | **Projects** | Save and open `.lahlah` files, automatic save while you work, and recent projects on the start screen. If a clip was moved or renamed, the player says so and **Find file…** reconnects it, along with every other clip from the same folder. |
 | **Effects and templates** | Motion effects (slow zoom, zoom out, pop in, slide up, drift, fades) and starter templates for TikTok, YouTube and square posts. |
 | **Try it first** | **Templates › Kopi & Coins demo** builds a 12-second *Kopi & Coins* edit with transitions, text, captions, a sticker and music, so you can practise before your own clips arrive. |
+
+## Check it before you post
+
+Open **Check** on the right, or say `check my video`. Pick what the video is for (a micro drama episode, a Short, a YouTube video, an advert, a training video or joined episodes) and LahLah checks the edit against it as you work.
+
+- **To fix** comes first, each with the place on the timeline. Buttons such as **Close the gaps**, **Make it 9:16** and **Move into the safe area** do the work, and Undo takes it back.
+- **Watch it once yourself** lists what software cannot judge: whether faces match across the cuts, whether hands look right, whether the ending lands.
+- The summary shows again when you export. It never stops you saving an MP4. Before a video goes public from the app with something still to fix, you have to tick **Publish it anyway**.
+
+## Episodes, cover and end credits
+
+| | |
+|---|---|
+| **Episodes** (Video › Episodes) | Add finished MP4s, `.lahlah` projects or a playlist. They sort by the number in the file name; drag to change the order. **Join into one video** puts them on a new timeline, with a title card before each if you like. Different shapes, frame rates and silent episodes are handled. **Play in order** watches them one after another. **Save as a playlist** writes a folder of numbered MP4s and an `.m3u8` file. |
+| **Cover** (Text › Cover) | A frame from your video or a picture of your own, with the series title and episode inside the safe area. Save it as a JPG or PNG, or play it before the first shot. |
+| **End credits** (Text › Credits) | Roles and names, "Made with AI" and a line about the next episode, on a still card or a roll. Music that reaches the end carries on underneath and fades out. |
 
 ## Share to YouTube, TikTok and Instagram
 
@@ -114,6 +133,15 @@ Press **Export**, pick where the video goes and write the caption once.
 |---|---|
 | **YouTube** | Uploads straight to your channel, with title, description, hashtags as tags, and private, unlisted or public. Set it up once under **Settings › YouTube** with your own free Google "Desktop app" client ID. Without it, LahLah opens YouTube Studio and shows you the file. |
 | **TikTok and Instagram** | LahLah makes the MP4, copies your caption, opens the site and shows you the file to drag in. Both sites only let audited apps post publicly for you, so you press Post yourself. |
+| **All three at once** (optional) | Through a separate social media program that you or someone you trust hosts (SocialPost today). Add its address and your key in **Settings**, then pick **All three at once** in the Export window. LahLah makes the MP4 and shows you the file, title, caption, profile, networks and time. Nothing is sent until you press **Publish to YouTube, Instagram and TikTok**. If one network refuses, you can try that one again. The post is public unless the program's owner set it up otherwise. |
+
+**Not yet tested with a real upload.** All three at once has been tested only against a practice server on the same computer. No video has been sent through the live service, so try it with a short test video first and check each network.
+
+Your key stays in a file only your user account can read, and goes only to the address you typed, over https. Commands, Claude and the AI panel can open that summary; they cannot press the button.
+
+### What the phone and tablet apps do not have
+
+The iPhone, iPad and Android apps do not have the Check tab, shot-order import, the Episodes, Cover and Credits panels, or posting to several networks at once. Those are in the Mac and Windows app only.
 
 ## Edit by chatting or speaking: the AI panel
 
@@ -166,7 +194,7 @@ The server finds the running app through `control.json` and starts LahLah Video 
 | `status` | See the app version, open project, duration, canvas and recent exports |
 | `open_handoff` | Open `lahlah-edit.json` (path or inline JSON): every Higgsfield shot lands in order |
 | `add_clips` | Download Higgsfield result URLs or import files onto a track |
-| `run_command` | Any command-bar edit: "add crossfade", "split at 3 seconds", "undo" |
+| `run_command` | Any command-bar edit: "add crossfade", "split at 3 seconds", "check my video", "add end credits", "undo" |
 | `get_timeline` | Read tracks, clips, captions and timings as JSON |
 | `set_captions` | Replace the captions from SRT text or a list |
 | `export` / `export_status` | Export for TikTok, YouTube Shorts or YouTube and follow progress |
@@ -218,6 +246,11 @@ Commands run offline with a built-in parser: no account, no API key. Numbers can
 | `dip to black` · `fade in` · `fade out` | `add title "Kopi & Coins" for 3 seconds` | `make it YouTube` · `make it square` |
 | `add filter kopi warm` · `make it black and white` | `add sticker fire` | `zoom in` · `undo` · `redo` · `save project` |
 | `make it bigger` · `rotate 90 degrees` · `flip` | `auto captions` | `export for TikTok` · `export for TikTok now` · `export for YouTube in 4K` |
+
+| Series and publishing | |
+|---|---|
+| `add episodes` · `join the episodes` · `play the episodes` | `add a cover` · `add a cover 'The Last Cup' episode 2` |
+| `add end credits 'Director: Mei Lin, Music: Lo-fi loop'` | `check my video` · `publish everywhere` (opens the summary, posts nothing) |
 
 Type `help` in the command bar for this list inside the app.
 
@@ -328,4 +361,4 @@ The original LahLahVideo pipeline (type a topic, Claude writes the script, Edge 
 
 ## Credits
 
-Built by **Dr Alfred Ang** and [Tertiary Infotech Academy](https://www.tertiarycourses.com.sg) for the WSQ course *Agentic AI for Video Creation*. Uses [Tauri](https://tauri.app), [React](https://react.dev), [FFmpeg](https://ffmpeg.org) (GPL static build from ffmpeg-static, shipped as a separate program) and [Remotion](https://www.remotion.dev) (topic mode). CapCut, Higgsfield, TikTok and YouTube are trademarks of their owners; LahLah Video is not affiliated with them.
+Built by **Dr Alfred Ang** and [Tertiary Infotech Academy](https://www.tertiarycourses.com.sg) for the courses *Agentic AI for Video Creation* (WSQ) and *Create Micro Drama with AI*. Uses [Tauri](https://tauri.app), [React](https://react.dev), [FFmpeg](https://ffmpeg.org) (GPL static build from ffmpeg-static, shipped as a separate program) and [Remotion](https://www.remotion.dev) (topic mode). CapCut, Higgsfield, TikTok and YouTube are trademarks of their owners; LahLah Video is not affiliated with them.

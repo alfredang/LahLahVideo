@@ -1,5 +1,5 @@
 // Actions for a series: the episode list, joining and playlists, the cover and the end credits.
-import { COVER, coverClip, CREDITS, creditsClip, putCover, putCredits, removeCover, removeCredits } from "./lib/bookends";
+import { COVER, coverClip, CREDITS, creditsClip, isCard, putCover, putCredits, removeCover, removeCredits } from "./lib/bookends";
 import { CoverSpec, creditsSeconds, CreditsSpec, drawCover, drawCredits, drawEpisodeCard } from "./lib/cards";
 import { addEpisodes, Episode, episodeFile, episodeName, makeEpisode, moveEpisode, parseM3u, sortEpisodes, seriesAspect, stitchEpisodes, toM3u } from "./lib/episodes";
 import { startExport } from "./export/run";
@@ -215,11 +215,11 @@ async function keepPicture(cv: HTMLCanvasElement, name: string): Promise<MediaIt
   return { id: uid("med"), name: `${name}.png`, kind: "image", url, duration: 0, ...size, thumb: url, origin: "local" };
 }
 
-/** The picture of the main-track shot under the playhead, without the words on top of it. */
+/** The picture of the main-track shot under the playhead (else the first shot), without the words on top of it. */
 export async function frameHere(): Promise<HTMLImageElement | null> {
   const p = project();
   const t = clock.get().t;
-  const shots = clipsOnTrack(p, mainTrack(p).id).filter((c) => c.label !== COVER && c.label !== CREDITS);
+  const shots = clipsOnTrack(p, mainTrack(p).id).filter((c) => !isCard(c));
   const c = shots.find((x) => t >= x.start && t < clipEnd(x)) ?? shots[0];
   const m = c && mediaOf(p, c);
   if (!m) return null;

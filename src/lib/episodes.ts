@@ -57,16 +57,18 @@ export function moveEpisode(list: Episode[], from: number, to: number): Episode[
 
 export const episodesLength = (list: Episode[]) => list.reduce((t, e) => t + e.media.duration, 0);
 
+const and = (l: (string | number)[]) => (l.length < 2 ? l.join("") : `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}`);
+
 /** Things worth knowing before joining: they are all handled, but the person should not be surprised. */
 export function mixedNotes(list: Episode[]): string[] {
   if (list.length < 2) return [];
   const out: string[] = [];
   const shapes = new Set(list.flatMap(({ media: m }) => (m.width && m.height ? [nearestAspect(m.width, m.height)] : [])));
-  if (shapes.size > 1) out.push(`The shapes differ (${[...shapes].join(" and ")}). The video takes the shape most of it has, and the others get blurred edges.`);
+  if (shapes.size > 1) out.push(`The shapes differ (${and([...shapes])}). The video takes the shape most of it has, and the others get blurred edges.`);
   const rates = new Set(list.flatMap(({ media: m }) => (m.fps ? [Math.round(m.fps)] : [])));
-  if (rates.size > 1) out.push(`The frame rates differ (${[...rates].join(" and ")} fps). They are matched for you.`);
+  if (rates.size > 1) out.push(`The frame rates differ (${and([...rates])} fps). They are matched for you.`);
   const quiet = list.filter((e) => e.media.hasAudio === false);
-  if (quiet.length) out.push(`${quiet.map((e) => e.name.split(":")[0]).join(", ")} ${quiet.length === 1 ? "has" : "have"} no sound.`);
+  if (quiet.length) out.push(`${and(quiet.map((e) => e.name.split(":")[0]))} ${quiet.length === 1 ? "has" : "have"} no sound.`);
   return out;
 }
 

@@ -37,7 +37,7 @@ function Row({ item }: { item: CheckItem }) {
     </>
   );
   return (
-    <li className={`check-item ${item.level}`}>
+    <li className={`check-item is-${item.level}`}>
       {item.t === undefined ? (
         <div className="check-text">{text}</div>
       ) : (

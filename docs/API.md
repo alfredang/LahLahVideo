@@ -37,7 +37,7 @@ curl -s -H "Authorization: Bearer $KEY" "$URL/v1/status"
 | `GET /v1/status` | `status` | Version, open project (name, file, duration, ratio, canvas, frame rate, clip and caption counts), recent export jobs, and `player` (`playing`, `playhead`, last play/pause events with what triggered them). |
 | `POST /v1/handoff` | `open_handoff` | `{ "path": "/abs/lahlah-edit.json" }` or `{ "json": { "schema": "lahlah-edit/1", … }, "baseDir": "/abs/folder" }`. Opens a hand-off (or a `.lahlah` project); downloads `https://` clips. Returns the timeline. |
 | `POST /v1/clips` | `add_clips` | `{ "sources": ["https://…mp4", "/abs/clip.mov"], "track": "main\|overlay\|music\|voice\|audio\|none", "at": 2.5 }`. Imports in order and places on the timeline. |
-| `POST /v1/commands` | `run_command` | `{ "text": "split at 3 seconds" }`. The command-bar parser; returns `{ ok, command, message, timeline }` or `{ ok: false, error, suggestions }`. |
+| `POST /v1/commands` | `run_command` | `{ "text": "split at 3 seconds" }`. The command-bar parser; returns `{ ok, command, message, timeline }` or `{ ok: false, error, suggestions }`. `check my video` answers with the quality check summary. `publish everywhere` opens the summary on screen and posts nothing. |
 | `GET /v1/timeline` | `get_timeline` | Tracks, clips (start, end, duration, speed, transition, text, look), captions, media, playhead. |
 | `PUT /v1/captions` | `set_captions` | `{ "srt": "1\n00:00:00,000 --> …" }` or `{ "captions": [{ "start": 0, "end": 2.5, "text": "…" }] }`. Replaces the Captions track. |
 | `POST /v1/exports` | `export` | `{ "preset": "tiktok\|youtube_shorts\|youtube", "resolution": "720p\|1080p\|4k", "fps": 30, "path": "/abs/out.mp4" }`. Starts an MP4 export and returns `{ job }` at once. |
@@ -61,6 +61,7 @@ curl -s -H "$H" "$URL/v1/snapshot?t=2" | python3 -c "import sys,json,base64;open
 
 ## Security notes
 
+- **No route publishes.** Posting to YouTube, Instagram or TikTok takes a click in the app, under a summary of what goes where. The social media key and the YouTube sign-in are never in an answer.
 - The server binds to `127.0.0.1` only and sends no CORS headers, so web pages in your browser cannot read its answers.
 - The key is 48 random hex characters. Compare it like a password: don't paste it into chats or commit it.
 - `control.json` and `api-key` are created with user-only permissions on macOS (`0600`); on Windows they sit in your own `%APPDATA%` profile.

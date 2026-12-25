@@ -19,6 +19,7 @@ export const FILE_MENU: (MenuEntry | "-")[] = [
   { id: "save-as", label: "Save project as…", run: () => void saveProject(true) },
   "-",
   { id: "import", label: "Import media…", run: () => void importDialog(undefined, { toTimeline: true }) },
+  { id: "episodes", label: "Join episodes…", run: () => setUI({ leftTab: "episodes" }) },
   { id: "import-srt", label: "Import captions (SRT)…", run: () => void importSrt() },
   { id: "export-srt", label: "Export captions (SRT)…", run: () => void exportSrt() },
   "-",

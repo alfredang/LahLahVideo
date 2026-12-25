@@ -67,7 +67,7 @@ export const TOOLS: ToolDef[] = [
     op: "run_command",
     title: "Run an editing command",
     description:
-      'Run one plain-English edit with the same parser as the command bar, e.g. "split at 3 seconds", "add crossfade", "trim start to 1.5 seconds", "speed up 2x", "add text \'Save first\' at 2 seconds", "make it vertical", "add filter kopi warm", "undo". Edits act on the selected clip, or the main-track clip under the playhead. Every edit can be undone with "undo". Use the export tool rather than "export for TikTok" to get a job id.',
+      'Run one plain-English edit with the same parser as the command bar, e.g. "split at 3 seconds", "add crossfade", "trim start to 1.5 seconds", "speed up 2x", "add text \'Save first\' at 2 seconds", "make it vertical", "add filter kopi warm", "check my video" (returns how many things there are to fix), "join the episodes", "add a cover \'The Last Cup\' episode 2", "add end credits \'Director: Mei Lin, Music: Lo-fi loop\'", "undo". Edits act on the selected clip, or the main-track clip under the playhead. Every edit can be undone with "undo". Use the export tool rather than "export for TikTok" to get a job id. "publish everywhere" only opens the summary for the user to read: it never posts, so do not say that it did.',
     input: { text: z.string().min(1).describe("The command, in plain English") },
     run: async (c, a) => {
       const r = await c.call("run_command", { body: { text: a.text } });

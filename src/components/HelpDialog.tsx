@@ -46,7 +46,7 @@ export function HelpDialog() {
         <div>
           <b>LahLah Video {appVersion}</b>
           <p className="hint">
-            From the makers of <a href="https://alfredang.github.io/lahlahvoiceapp/" target="_blank" rel="noreferrer">LahLah Voice</a>. Built by Tertiary Infotech Academy for the WSQ course <i>Agentic AI for Video Creation</i>.{" "}
+            From the makers of <a href="https://alfredang.github.io/lahlahvoiceapp/" target="_blank" rel="noreferrer">LahLah Voice</a>. Built by Tertiary Infotech Academy for the courses <i>Agentic AI for Video Creation</i> and <i>Create Micro Drama with AI</i>.{" "}
             <a href="https://github.com/alfredang/LahLahVideo" target="_blank" rel="noreferrer">Source and updates</a>.
           </p>
         </div>
@@ -95,6 +95,24 @@ export function HelpDialog() {
               ))}
             </tbody>
           </table>
+          <h3>From clips to a finished series</h3>
+          <ol className="help-steps">
+            <li>
+              <b>Video › Video.</b> Import the shots and press <b>Add all to the timeline</b>. They go in by shot number.
+            </li>
+            <li>
+              <b>Text.</b> Add titles, a <b>Cover</b> and the <b>Credits</b>. Captions have their own button.
+            </li>
+            <li>
+              <b>Check.</b> Fix what it finds, then watch the video once yourself.
+            </li>
+            <li>
+              <b>Export.</b> Save the MP4, or send it on. Nothing goes public until you press the last button.
+            </li>
+            <li>
+              <b>Video › Episodes.</b> Join finished episodes into one video, or save them as a playlist.
+            </li>
+          </ol>
           <h3>Links other apps can open</h3>
           <p className="hint">
             <code>lahlahvideo://command?text=split%20here</code> runs a command.

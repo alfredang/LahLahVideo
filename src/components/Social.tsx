@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { baseName, isDesktop, openExternal } from "../lib/platform";
 import { setUI } from "../lib/store";
 import { toast } from "../lib/toast";
-import { keepKey, listNames, Network, networkName, NETWORKS, newPostKey, notReady, PostResult, socialpost, SocialStatus, SOCIAL_NAME } from "../lib/socialpost";
+import { keepKey, listNames, Network, networkName, NETWORKS, newPostKey, notReady, POSTING_SERVICE_NAME, PostResult, socialpost, SocialStatus } from "../lib/socialpost";
 import { CheckItem, countChecks } from "../lib/quality";
 import { CheckSummary } from "./Check";
 import { Btn, Icon, Seg } from "./ui";
@@ -47,7 +47,7 @@ export function useSocial(active: boolean): SocialChoice {
       const list = await socialpost.profiles();
       if (!live) return;
       setProfiles(list);
-      setProblem(list.length ? "" : `${SOCIAL_NAME} has no profiles yet. Make one there and connect your accounts to it.`);
+      setProblem(list.length ? "" : "Your posting service has no profiles yet. Make one there and connect your accounts to it.");
       setPick((p) => ({ ...p, profile: list.includes(p.profile) ? p.profile : (list[0] ?? "") }));
     })().catch((e) => live && setProblem(message(e)));
     return () => {
@@ -68,8 +68,8 @@ export function SocialFields({ s }: { s: SocialChoice }) {
       <div className="share-note">
         <span>
           {isDesktop
-            ? `${SOCIAL_NAME} is a separate program that posts to all three for you. Add your key once.`
-            : `Posting through ${SOCIAL_NAME} works in the desktop app.`}
+            ? "A separate posting service sends the video to all three for you. Add your key once."
+            : "Posting to all three at once works in the desktop app."}
         </span>
         {isDesktop && <Btn label="Set up" onClick={() => setUI({ exportOpen: false, exportPreset: undefined, settingsOpen: true })} />}
       </div>
@@ -198,13 +198,11 @@ export function SocialReview(p: { file: string; title: string; caption: string; 
         <dt>Caption</dt>
         <dd className="review-caption">{p.caption.trim() || "None"}</dd>
         <dt>Profile</dt>
-        <dd>
-          {profile} <small>in {SOCIAL_NAME}</small>
-        </dd>
+        <dd>{profile}</dd>
         <dt>Networks</dt>
         <dd>{listNames(p.choice.networks)}</dd>
         <dt>When</dt>
-        <dd>{when ? new Date(when).toLocaleString([], { dateStyle: "full", timeStyle: "short" }) : "Now, as soon as you press the button"}</dd>
+        <dd>{when ? new Date(when).toLocaleString([], { dateStyle: "full", timeStyle: "short" }) : result ? "Now" : "Now, as soon as you press the button"}</dd>
       </dl>
       {!result && (
         <>
@@ -224,13 +222,12 @@ export function SocialReview(p: { file: string; title: string; caption: string; 
       {sending && (
         <div className="progress" role="progressbar" aria-valuenow={Math.round(progress * 100)} aria-valuemin={0} aria-valuemax={100}>
           <div className="bar" style={{ width: `${Math.round(progress * 100)}%` }} />
-          <span>{progress < 1 ? `Sending to ${SOCIAL_NAME} ${Math.round(progress * 100)}%` : `${SOCIAL_NAME} is posting it. This can take a few minutes.`}</span>
+          <span>{progress < 1 ? `Sending the video ${Math.round(progress * 100)}%` : "Posting it now. This can take a few minutes."}</span>
         </div>
       )}
       {result && !sending && (
         <p className={`review-result ${result.state}`} role="status">
-          {result.message}
-          {result.state === "unknown" && " It may already be public. Trying again is safe: the same video is not posted twice."}
+          {result.state === "unknown" ? `${result.message.replace(/\.$/, "")}. It may already be public. Press Try again here: the same video is not posted twice.` : result.message}
         </p>
       )}
       {done.length > 0 && (
@@ -288,12 +285,12 @@ export function SocialSettings() {
   };
   return (
     <section className="settings-section">
-      <h3>{SOCIAL_NAME}</h3>
+      <h3>{POSTING_SERVICE_NAME}</h3>
       {!isDesktop ? (
-        <div className="empty-hint">Posting through {SOCIAL_NAME} works in the desktop app.</div>
+        <div className="empty-hint">Posting to all three at once works in the desktop app.</div>
       ) : (
         <>
-          <p className="hint">Post a finished video to YouTube, Instagram and TikTok in one go. You need an account on a {SOCIAL_NAME} server, with your networks connected there. LahLah always shows you what goes where and waits for your click.</p>
+          <p className="hint">Post a finished video to YouTube, Instagram and TikTok in one go. You need an account on a {POSTING_SERVICE_NAME} server, with your networks connected there. LahLah always shows you what goes where and waits for your click.</p>
           <div className="api-grid">
             <label className="field-label" htmlFor="sp-url">
               Address
@@ -302,10 +299,10 @@ export function SocialSettings() {
             <label className="field-label" htmlFor="sp-key">
               API key
             </label>
-            <input id="sp-key" className="text-field" type="password" autoComplete="off" value={apiKey} placeholder={s?.configured ? "Saved" : "Paste your key"} onChange={(e) => setKey(e.target.value)} />
+            <input id="sp-key" className="text-field" type="password" autoComplete="off" value={apiKey} placeholder={s?.configured ? "Saved" : "Paste your key (it starts with up_)"} onChange={(e) => setKey(e.target.value)} />
           </div>
           <div className="row">
-            <Btn kind="primary" label={busy ? "Checking…" : "Save and check"} disabled={busy || (!apiKey.trim() && !s?.configured)} onClick={() => run(() => socialpost.configure(url.trim(), apiKey.trim()), `${SOCIAL_NAME} connected`)} />
+            <Btn kind="primary" label={busy ? "Checking…" : "Save and check"} disabled={busy || (!apiKey.trim() && !s?.configured)} onClick={() => run(() => socialpost.configure(url.trim(), apiKey.trim()), "Connected")} />
             {s?.configured && <Btn kind="danger" label="Remove the key" disabled={busy} onClick={() => run(socialpost.forget, "Key removed")} />}
             {s?.configured && (
               <span className="with-icon">

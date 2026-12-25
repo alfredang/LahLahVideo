@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { keepKey, listNames, newPostKey, notReady, readAnswer, readStatus, SOCIAL_NAME } from "./socialpost";
+import { keepKey, listNames, newPostKey, notReady, readAnswer, readStatus, POSTING_SERVICE_NAME } from "./socialpost";
 
 const all = ["youtube", "instagram", "tiktok"] as const;
 const answered = (body: unknown) => readAnswer({ outcome: "answered", body }, all);
@@ -59,8 +59,11 @@ describe("posting to several networks", () => {
     const files = readdirSync("src", { recursive: true, encoding: "utf8" }).filter((f) => /\.(tsx?|json)$/.test(f) && !/\.test\./.test(f));
     // Comments may name it; anything that can reach the screen may not.
     const code = (f: string) => readFileSync(join("src", f), "utf8").replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, "");
-    const using = files.filter((f) => code(f).includes(SOCIAL_NAME) || code(f).includes("socialmediapost."));
+    const using = files.filter((f) => code(f).includes(POSTING_SERVICE_NAME) || code(f).includes("socialmediapost."));
     expect(using).toEqual([join("lib", "social-service.json")]);
+    // Settings is the only screen that shows it.
+    expect(files.filter((f) => code(f).includes("POSTING_SERVICE_NAME")).sort()).toEqual([join("components", "Social.tsx"), join("lib", "socialpost.ts")].sort());
+    expect(code(join("components", "Social.tsx")).split("export function SocialSettings")[0].match(/POSTING_SERVICE_NAME/g)).toHaveLength(1);
     for (const f of files) expect(readFileSync(join("src", f), "utf8"), f).not.toContain(["LahLah", "Post"].join(" "));
   });
 

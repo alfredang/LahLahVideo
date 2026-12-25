@@ -1,6 +1,5 @@
 // Where a finished video can go, and the words that go with it. Pure, so it can be tested.
 import { EXPORT_PRESETS } from "../export/ffmpeg";
-import { SOCIAL_NAME } from "./socialpost";
 import { AspectId } from "./types";
 
 export type DestId = "mp4" | "youtube" | "shorts" | "tiktok" | "reels" | "social";
@@ -27,7 +26,7 @@ export const DESTINATIONS: Destination[] = [
   { id: "shorts", label: "YouTube Shorts", hint: "Vertical, 9:16", aspect: aspectOf("shorts"), site: "YouTube", page: "https://studio.youtube.com/", steps: "Press Create › Upload videos, then drag the file in." },
   { id: "tiktok", label: "TikTok", hint: "Vertical, 9:16", aspect: aspectOf("tiktok"), site: "TikTok", page: "https://www.tiktok.com/upload", steps: "Drag the file onto the upload page, then paste your caption." },
   { id: "reels", label: "Instagram Reels", hint: "Vertical, 9:16", aspect: aspectOf("reels"), site: "Instagram", page: "https://www.instagram.com/", steps: "Press Create (+) › Post, drag the file in, then paste your caption." },
-  { id: "social", label: SOCIAL_NAME, hint: "All three at once" },
+  { id: "social", label: "All three at once", hint: "YouTube, TikTok, Instagram" },
 ];
 
 export const isYoutube = (id: DestId) => id === "youtube" || id === "shorts";

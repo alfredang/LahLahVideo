@@ -4,8 +4,8 @@
 import { isDesktop } from "./platform";
 import service from "./social-service.json";
 
-/** The software's name on screen. It and the usual address live in social-service.json only (Rust reads the same file). */
-export const SOCIAL_NAME = service.name;
+/** The software's name, shown in Settings and nowhere else. It and the usual address live in social-service.json only (Rust reads the same file). */
+export const POSTING_SERVICE_NAME = service.name;
 
 export type Network = "youtube" | "instagram" | "tiktok";
 export const NETWORKS: { id: Network; label: string }[] = [
@@ -59,8 +59,8 @@ export function readAnswer(a: Answer, asked: readonly Network[]): PostResult {
   if (a.outcome !== "answered") return { state: a.outcome, message: a.error || "Something went wrong.", networks: [] };
   const b = a.body ?? {};
   const requestId = typeof b.request_id === "string" ? b.request_id : undefined;
-  if (b.status === "scheduled") return { state: "scheduled", message: `${SOCIAL_NAME} will post it at the time you chose.`, requestId, networks: asked.map((id) => ({ id, state: "scheduled" })) };
-  if (!b.results) return { state: "waiting", message: `${SOCIAL_NAME} already has this one. Asking how it went…`, requestId, networks: asked.map((id) => ({ id, state: "waiting" })) };
+  if (b.status === "scheduled") return { state: "scheduled", message: "It will be posted at the time you chose.", requestId, networks: asked.map((id) => ({ id, state: "scheduled" })) };
+  if (!b.results) return { state: "waiting", message: "This one was already sent. Asking how it went…", requestId, networks: asked.map((id) => ({ id, state: "waiting" })) };
   const networks = asked.map((id) => {
     const r = b.results[id];
     return !r ? { id, state: "waiting" as const } : r.success ? { id, state: "posted" as const, url: link(r.url) } : { id, state: "failed" as const, error: String(r.error ?? "No reason given.") };
@@ -74,7 +74,7 @@ export function readStatus(v: any): PostResult {
     const state: NetState = t.status === "published" ? "posted" : t.status === "failed" ? "failed" : v.status === "scheduled" ? "scheduled" : "waiting";
     return { id, state, url: link(t.url), ...(t.error ? { error: String(t.error) } : {}) };
   });
-  if (v?.status === "scheduled") return { state: "scheduled", message: `${SOCIAL_NAME} will post it at the time you chose.`, requestId: v.request_id, networks };
+  if (v?.status === "scheduled") return { state: "scheduled", message: "It will be posted at the time you chose.", requestId: v.request_id, networks };
   return finish(networks, v?.request_id);
 }
 
