@@ -494,7 +494,8 @@ export function placeAt(mediaId: string, t: number, trackId?: string) {
 const underPointer = (x: number, y: number, sel: string) => document.elementFromPoint(x, y)?.closest(sel) as HTMLElement | null;
 
 /** What dropping files at this point of the window will do. */
-export function dropInfo(x: number, y: number): { target: "media" | "timeline" | "end"; message: string } {
+export function dropInfo(x: number, y: number): { target: "media" | "timeline" | "end" | "episodes"; message: string } {
+  if (ui().leftTab === "episodes" && underPointer(x, y, ".left")) return { target: "episodes", message: "Drop to add to your episodes" };
   if (underPointer(x, y, ".left")) return { target: "media", message: "Drop to add to your media" };
   if (underPointer(x, y, ".tl-lane[data-track]") && project().clips.length) return { target: "timeline", message: "Drop to place it here on the timeline" };
   return { target: "end", message: project().clips.length ? "Drop to add to the end of your video" : "Drop to start editing" };

@@ -5,7 +5,7 @@ import { Project } from "./types";
 import { newProject, totalDuration } from "./project";
 import { unlockAllMedia } from "./mediaUnlock";
 
-export type LeftTab = "media" | "audio" | "text" | "captions" | "stickers" | "effects" | "transitions" | "filters" | "adjustment" | "templates";
+export type LeftTab = "media" | "audio" | "text" | "captions" | "stickers" | "effects" | "transitions" | "filters" | "adjustment" | "templates" | "episodes" | "cover" | "credits";
 export type MediaSource = "local" | "claude" | "library";
 export type InspectorTab = "text" | "video" | "audio" | "speed" | "animation" | "adjust" | "transition";
 
@@ -45,7 +45,7 @@ export interface UIState {
   projectPath?: string;
   dirty: boolean;
   lastSaved?: number;
-  exportPreset?: "tiktok" | "shorts" | "youtube" | "reels";
+  exportPreset?: "tiktok" | "shorts" | "youtube" | "reels" | "social";
   exportQuality?: "720p" | "1080p" | "4k";
   /** Start exporting as soon as the dialog opens ("export for TikTok now"). */
   exportNow?: boolean;
@@ -60,7 +60,7 @@ interface State {
 
 type Listener = () => void;
 
-function makeStore<T>(initial: T) {
+export function makeStore<T>(initial: T) {
   let state = initial;
   const listeners = new Set<Listener>();
   return {
@@ -104,7 +104,7 @@ export function cachedSnapshot<S, T>(get: () => S) {
   };
 }
 
-function useSelector<S, T>(src: { get: () => S; subscribe: (l: Listener) => () => void }, sel: (s: S) => T): T {
+export function useSelector<S, T>(src: { get: () => S; subscribe: (l: Listener) => () => void }, sel: (s: S) => T): T {
   const read = useRef<((sel: (s: S) => T) => T) | null>(null);
   if (!read.current) read.current = cachedSnapshot<S, T>(src.get);
   const r = read.current;

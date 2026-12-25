@@ -190,6 +190,28 @@ export async function cacheDir(sub: string): Promise<string> {
   return dir;
 }
 
+/** Like cacheDir, but for files a project keeps using (covers, credits): the system never clears it. */
+export async function dataDir(sub: string): Promise<string> {
+  const { appDataDir, join } = await import("@tauri-apps/api/path");
+  const dir = await join(await appDataDir(), sub);
+  await ensureDir(dir);
+  return dir;
+}
+
+/** A picture ready to draw on a canvas. The desktop's own file links would lock the canvas, so read the file. */
+export async function loadPicture(from: { path?: string; url: string }): Promise<HTMLImageElement> {
+  let url = from.url;
+  if (isDesktop && from.path) {
+    const { readFile } = await import("@tauri-apps/plugin-fs");
+    url = URL.createObjectURL(new Blob([await readFile(from.path)]));
+  }
+  const img = new Image();
+  if (/^https?:/.test(url)) img.crossOrigin = "anonymous";
+  img.src = url;
+  await img.decode();
+  return img;
+}
+
 /** Stable cache name per source file, so a thumbnail survives save/reopen and is made once. */
 function thumbName(path: string): string {
   let h = 2166136261;
@@ -233,6 +255,14 @@ export async function pickMediaPaths(kind?: MediaKind): Promise<string[]> {
   const res = await open({ multiple: true, directory: false, filters: [{ name: "Media", extensions: ext }] });
   if (!res) return [];
   return Array.isArray(res) ? res : [res];
+}
+
+export const EPISODE_EXT = [...VIDEO_EXT, "lahlah", "m3u8", "m3u"];
+
+export async function pickPaths(name: string, extensions: string[]): Promise<string[]> {
+  const { open } = await import("@tauri-apps/plugin-dialog");
+  const res = await open({ multiple: true, directory: false, filters: [{ name, extensions }] });
+  return !res ? [] : Array.isArray(res) ? res : [res];
 }
 
 /** Browser fallback file picker. */
@@ -291,6 +321,23 @@ export async function saveTextFile(defaultName: string, text: string, exts: stri
 export async function writeBinary(path: string, data: Uint8Array) {
   const { writeFile } = await import("@tauri-apps/plugin-fs");
   await writeFile(path, data);
+}
+
+/** Save bytes where the person chooses (a download in the browser). Returns the file name, or null. */
+export async function saveBinary(defaultName: string, data: Uint8Array, mime: string): Promise<string | null> {
+  const ext = defaultName.split(".").pop()!;
+  if (isDesktop) {
+    const path = await pickSavePath(await joinPath(await defaultExportDir(), defaultName), ext);
+    if (!path) return null;
+    await writeBinary(path, data);
+    return baseName(path);
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: mime }));
+  a.download = defaultName;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  return defaultName;
 }
 
 export async function joinPath(...parts: string[]) {

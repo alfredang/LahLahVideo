@@ -32,23 +32,27 @@ import { previewImage } from "../lib/raster";
 import { captionsOf } from "../lib/handoff";
 import { Btn, Icon, Slider } from "./ui";
 import { PictureEffects, TransitionGrid } from "./Inspector";
+import { CoverTab, CreditsTab, EpisodesTab } from "./Series";
 
 type TabInfo = { id: LeftTab; label: string; icon: string; tip: string };
 
 /** The asset toggles in the top bar. Each opens one panel; related tabs share it as sub-tabs. */
 export const ASSET_GROUPS: (TabInfo & { tabs: TabInfo[] })[] = [
   {
-    id: "media", label: "Video", icon: "media", tip: "Your videos, photos and music, Claude and Higgsfield clips, and templates",
+    id: "media", label: "Video", icon: "media", tip: "Your videos, photos and music, Claude and Higgsfield clips, episodes and templates",
     tabs: [
       { id: "media", label: "Video", icon: "media", tip: "Import videos, photos and music, or bring in Claude and Higgsfield clips" },
+      { id: "episodes", label: "Episodes", icon: "film", tip: "Join finished episodes into one video, or save them as a playlist" },
       { id: "templates", label: "Templates", icon: "new", tip: "Start from a ready-made project" },
     ],
   },
   { id: "audio", label: "Audio", icon: "music", tip: "Music, sound effects and voice-over", tabs: [] },
   {
-    id: "text", label: "Text", icon: "text", tip: "Titles, labels and stickers",
+    id: "text", label: "Text", icon: "text", tip: "Titles, the cover, end credits and stickers",
     tabs: [
       { id: "text", label: "Text", icon: "text", tip: "Titles and labels" },
+      { id: "cover", label: "Cover", icon: "media", tip: "A cover picture with the series title and episode" },
+      { id: "credits", label: "Credits", icon: "list", tip: "End credits: who did what, and what comes next" },
       { id: "stickers", label: "Stickers", icon: "sticker", tip: "Emoji stickers" },
     ],
   },
@@ -98,6 +102,9 @@ export function LeftPanel() {
         {tab === "adjustment" && <AdjustmentTab />}
         {tab === "captions" && <CaptionsTab />}
         {tab === "templates" && <TemplatesTab />}
+        {tab === "episodes" && <EpisodesTab />}
+        {tab === "cover" && <CoverTab />}
+        {tab === "credits" && <CreditsTab />}
       </div>
     </aside>
   );

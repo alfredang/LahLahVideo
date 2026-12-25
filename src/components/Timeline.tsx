@@ -571,11 +571,11 @@ function CoverTile({ p }: { p: Project }) {
     <button
       type="button"
       className="cover-tile"
-      title="Cover: the first frame people see. Drag a different clip to the front to change it."
+      title="The first frame people see. Click to make a cover with a title on it."
       style={thumb ? { backgroundImage: `url("${thumb}")` } : undefined}
       onClick={() => {
         seek(0);
-        if (first) setUI({ selectedId: first.id });
+        setUI({ selectedId: first?.id ?? null, leftTab: "cover", leftOpen: true });
       }}
     >
       <span>Cover</span>

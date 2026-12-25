@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { Command, EXAMPLES, parseCommand, parseTime, wordsToDigits } from "./parse";
 import { VOICE_GROUPS } from "./cheatsheet";
@@ -97,6 +98,29 @@ describe("parseCommand", () => {
     expect(cmd("help")).toEqual({ kind: "help" });
     for (const s of ["check my video", "Video, check my video.", "quality check", "run a quality check", "check", "check for problems", "check this episode"]) expect(cmd(s), s).toEqual({ kind: "check" });
     expect(cmd("add sticker check")).toMatchObject({ kind: "sticker" });
+  });
+
+  it("runs a series: episodes, cover, credits", () => {
+    for (const s of ["join the episodes", "stitch the episodes together", "Video, join all my episodes into one video."]) expect(cmd(s), s).toEqual({ kind: "episodes", do: "join" });
+    expect(cmd("play the episodes")).toEqual({ kind: "episodes", do: "play" });
+    for (const s of ["add episodes", "open the playlist", "episodes"]) expect(cmd(s), s).toEqual({ kind: "episodes", do: "open" });
+    expect(cmd("add a cover")).toEqual({ kind: "cover" });
+    expect(cmd("make the cover 'The Last Cup' episode two")).toEqual({ kind: "cover", title: "The Last Cup", episode: "Episode 2" });
+    expect(cmd("add a cover “Mei's Kopi, Episode 9”")).toEqual({ kind: "cover", title: "Mei's Kopi, Episode 9" });
+    expect(cmd("add end credits")).toEqual({ kind: "credits" });
+    expect(cmd("add end credits 'Director: Mei Lin, Music: Lo-fi loop'")).toEqual({ kind: "credits", rows: [{ role: "Director", name: "Mei Lin" }, { role: "Music", name: "Lo-fi loop" }] });
+    // Still what they always were.
+    expect(cmd("play")).toEqual({ kind: "play" });
+    expect(cmd("add title 'Credits'")).toMatchObject({ kind: "add-text", text: "Credits" });
+    expect(cmd("add clip")).toEqual({ kind: "import" });
+  });
+
+  it("never publishes from words alone: several networks only open the summary", () => {
+    for (const s of ["publish everywhere", "publish everywhere now", "post to all networks", "publish to YouTube, Instagram and TikTok", "upload to TikTok and Instagram now"]) expect(cmd(s), s).toEqual({ kind: "publish" });
+    // One network keeps the route it had.
+    expect(cmd("publish to TikTok")).toMatchObject({ kind: "export", preset: "tiktok" });
+    const run = readFileSync("src/commands/execute.ts", "utf8");
+    expect(run).not.toMatch(/socialpost|youtube\.upload/);
   });
 
   it("fails politely with suggestions", () => {

@@ -25,7 +25,9 @@ import { parseDeepLink } from "./lib/deeplink";
 import { toast } from "./lib/toast";
 import { startThumbWatcher } from "./lib/thumbs";
 import { startMissingWatcher } from "./lib/missing";
+import { EpisodePlayer } from "./components/Series";
 import { Icon } from "./components/ui";
+import { addEpisodeFiles, addEpisodePaths } from "./series";
 
 /** lahlahvideo://command?text=...  or  lahlahvideo://open?file=... */
 export function handleDeepLink(url: string) {
@@ -162,6 +164,7 @@ function useFileDrop() {
           else if (pl.type === "leave") setOver(null);
           else if (pl.type === "drop") {
             setOver(null);
+            if (dropInfo(at!.x, at!.y).target === "episodes") return addEpisodePaths(pl.paths);
             const media: string[] = [];
             for (const path of pl.paths) {
               if (/\.(lahlah|json)$/i.test(path)) await openPath(path);
@@ -188,6 +191,7 @@ function useFileDrop() {
       e.preventDefault();
       setOver(null);
       const { clientX: x, clientY: y } = e;
+      if (dropInfo(x, y).target === "episodes") return void addEpisodeFiles([...e.dataTransfer.files]);
       void importFiles([...e.dataTransfer.files]).then((items) => placeDropped(items, x, y));
     };
     window.addEventListener("dragover", onOver);
@@ -345,6 +349,7 @@ export default function App() {
           </div>
         </div>
       )}
+      <EpisodePlayer />
       {ui.commandOpen && <CommandBar />}
       {ui.exportOpen && <ExportDialog />}
       {ui.helpOpen && <HelpDialog />}

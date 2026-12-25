@@ -8,15 +8,19 @@ import { fmtTime, setAspect, totalDuration } from "../lib/project";
 import { safeFileName } from "../lib/projectio";
 import { DESTINATIONS, DestId, hashtags, isYoutube, Privacy, youtubeTitle } from "../lib/social";
 import { useYoutube, youtube } from "../lib/youtube";
+import { notReady } from "../lib/socialpost";
 import { toast } from "../lib/toast";
 import { saveProject } from "../actions";
+import { countChecks } from "../lib/quality";
 import { CheckSummary } from "./Check";
+import { FixFirst, SocialFields, SocialReview, useSocial } from "./Social";
 import { Btn, Icon, Modal, Seg } from "./ui";
 
 type Quality = "720p" | "1080p" | "4k";
-type Stage = "idle" | "export" | "upload" | "done";
+/** "review" is the summary someone reads before a video is posted to several networks. */
+type Stage = "idle" | "export" | "upload" | "review" | "done";
 
-const DEST_ICON: Record<DestId, string> = { mp4: "import", youtube: "play", shorts: "play", tiktok: "music", reels: "film" };
+const DEST_ICON: Record<DestId, string> = { mp4: "import", youtube: "play", shorts: "play", tiktok: "music", reels: "film", social: "export" };
 const message = (e: unknown) => String((e as Error)?.message ?? e);
 
 export function ExportDialog() {
@@ -40,11 +44,15 @@ export function ExportDialog() {
   const [connecting, setConnecting] = useState(false);
   const job = useRef<ExportJob | null>(null);
   const cancelled = useRef(false);
-  const busy = stage === "export" || stage === "upload";
+  const [posting, setPosting] = useState(false);
+  const [agreed, setAgreed] = useState(false);
+  const busy = stage === "export" || stage === "upload" || posting;
 
   const d = DESTINATIONS.find((x) => x.id === dest)!;
   const toYoutube = isYoutube(dest);
   const direct = toYoutube && !!yt?.connected;
+  const toSocial = dest === "social";
+  const social = useSocial(toSocial);
   const size = outputSize(p, quality);
   const total = totalDuration(p);
   const checks = useCheck();
@@ -140,6 +148,7 @@ export function ExportDialog() {
       }
       setFile(r.output);
       if (!fileOnly && direct) return await upload(r.output);
+      if (!fileOnly && toSocial) return setStage("review");
       setStage("done");
       if (!fileOnly && d.page) await handOff(r.output);
     } catch (e) {
@@ -166,12 +175,18 @@ export function ExportDialog() {
     setConnecting(false);
   };
 
-  const action = !d.site ? "Export MP4" : direct ? "Export and upload" : `Export and open ${d.site}`;
+  const notYet = toSocial ? (!social.status?.configured ? "" : notReady({ ...social, title })) : null;
+  // The MP4 on its own is never held back; only going public is.
+  const hold = direct && !agreed && countChecks(checks).fix > 0;
+  const seeCheck = () => (close(), openCheck());
+  const action = toSocial ? "Export and review" : !d.site ? "Export MP4" : direct ? "Export and upload" : `Export and open ${d.site}`;
 
   return (
     <Modal title="Export and share" onClose={close} wide>
       {total <= 0 ? (
         <p>The timeline is empty. Import a clip first.</p>
+      ) : stage === "review" && file ? (
+        <SocialReview file={file} title={title} caption={caption} choice={social} checks={checks} onBusy={setPosting} onBack={() => setStage("done")} onSeeCheck={seeCheck} onClose={close} />
       ) : (
         <>
           <div className="dest-cards" role="radiogroup" aria-label="Where the video goes">
@@ -187,9 +202,9 @@ export function ExportDialog() {
           </div>
 
           <fieldset className="export-form" disabled={busy}>
-            {d.site && (
+            {(d.site || toSocial) && (
               <div className="export-grid">
-                {toYoutube && (
+                {(toYoutube || toSocial) && (
                   <>
                     <label className="field-label" htmlFor="ex-title">
                       Title
@@ -219,6 +234,7 @@ export function ExportDialog() {
                 )}
               </div>
             )}
+            {toSocial && <SocialFields s={social} />}
             {isDesktop && toYoutube && yt && !yt.connected && (
               <div className="share-note">
                 <span>{yt.configured ? "Sign in once to upload straight from here." : "Want to upload straight from here? Connect your YouTube channel once."}</span>
@@ -295,13 +311,15 @@ export function ExportDialog() {
           {!busy && stage !== "done" && (
             <div className="export-check">
               <CheckSummary items={checks} />
-              <Btn label="See the check" tip="Close this and open the quality check" onClick={() => (close(), openCheck())} />
+              <Btn label="See the check" tip="Close this and open the quality check" onClick={seeCheck} />
             </div>
           )}
+          {!busy && stage !== "done" && direct && <FixFirst checks={checks} agreed={agreed} onAgree={setAgreed} />}
           <div className="export-foot">
             <span className="hint">
               {size.width} × {size.height} · {fps} fps · {fmtTime(total)} · MP4
             </span>
+            {notYet && stage === "idle" && <span className="hint warn">{notYet}</span>}
             <span className="tl-grow" />
             {busy ? (
               <Btn kind="danger" label="Cancel" onClick={cancel} />
@@ -312,10 +330,11 @@ export function ExportDialog() {
                 {error && direct && <Btn kind="primary" label="Try the upload again" onClick={() => upload(file)} />}
                 {d.page && !link && !direct && caption.trim() && <Btn label="Copy caption" onClick={copyCaption} />}
                 {d.page && !link && <Btn kind={direct ? "plain" : "primary"} icon="link" label={`Open ${d.site}`} onClick={() => handOff(file)} />}
+                {toSocial && <Btn kind="primary" label="Review and publish" onClick={() => setStage("review")} />}
                 <Btn label="Done" onClick={close} />
               </>
             ) : (
-              <Btn kind="cta" big icon="export" label={action} disabled={!isDesktop || connecting} onClick={() => go()} />
+              <Btn kind="cta" big icon="export" label={action} disabled={!isDesktop || connecting || hold || notYet !== null} onClick={() => go()} />
             )}
           </div>
         </>

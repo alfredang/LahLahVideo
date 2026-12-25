@@ -20,6 +20,7 @@ import { toggleVoiceOver } from "../lib/recorder";
 import { toast } from "../lib/toast";
 import { runCheck } from "../lib/check";
 import { summary } from "../lib/quality";
+import { coverFromCommand, creditsFromCommand, playEpisodes, seriesState, stitch } from "../series";
 
 export function runText(text: string): { ok: boolean; message: string } {
   const r = parseCommand(text);
@@ -203,6 +204,26 @@ export function execute(cmd: Command): string | undefined {
       openCheck();
       setUI({ commandOpen: false });
       return summary(runCheck());
+    case "episodes": {
+      setUI({ leftTab: "episodes", commandOpen: false });
+      const n = seriesState().episodes.length;
+      if (cmd.do === "open") return;
+      if (!n) return "Add the episodes first";
+      if (cmd.do === "play") playEpisodes();
+      else void stitch();
+      return `${cmd.do === "play" ? "Playing" : "Joining"} ${n} episodes`;
+    }
+    case "cover":
+      setUI({ leftTab: "cover", commandOpen: false });
+      if (!cmd.title && !cmd.episode) return;
+      return coverFromCommand(cmd.title, cmd.episode);
+    case "credits":
+      setUI({ leftTab: "credits", commandOpen: false });
+      return cmd.rows?.length ? creditsFromCommand(cmd.rows) : undefined;
+    case "publish":
+      // Opens the dialog only. Publishing needs a person to read the summary and press the button.
+      setUI({ exportOpen: true, exportPreset: "social", commandOpen: false });
+      return;
     case "help":
       setUI({ helpOpen: true });
       return;

@@ -122,7 +122,7 @@ export function previewImage(c: Clip, canvasW: number): { url: string; w: number
   return v;
 }
 
-export async function canvasToPng(cv: HTMLCanvasElement): Promise<Uint8Array> {
-  const blob: Blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Could not render text"))), "image/png"));
+export async function canvasToPng(cv: HTMLCanvasElement, type: "image/png" | "image/jpeg" = "image/png"): Promise<Uint8Array> {
+  const blob: Blob = await new Promise((res, rej) => cv.toBlob((b) => (b ? res(b) : rej(new Error("Could not render the picture"))), type, 0.93));
   return new Uint8Array(await blob.arrayBuffer());
 }

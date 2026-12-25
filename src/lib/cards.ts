@@ -171,6 +171,9 @@ export interface CreditsSpec {
   roll: boolean;
 }
 
+/** A role nobody has been named for is not shown. */
+const named = (rows: CreditRow[]) => rows.filter((r) => r.name.trim());
+
 export const AI_LINE = "Made with AI";
 
 /** "Director: Mei Lin, Music: Lo-fi loop" (or one per line) -> rows. */
@@ -196,7 +199,7 @@ export function creditsLayout(s: CreditsSpec, aspect: AspectId, measure: Measure
   const room = h * (1 - safe.top - safe.bottom);
   const blocks: Block[] = [
     { text: s.series, family: SERIF, weight: 700, size: 104 * base, min: 72 * base, maxLines: 2, gap: 0 },
-    ...s.rows.flatMap((r, i): Block[] => [
+    ...named(s.rows).flatMap((r, i): Block[] => [
       { text: r.role, family: SANS, weight: 500, size: 38 * base, color: SOFT, gap: (i ? 34 : 70) * base },
       { text: r.name, family: SANS, weight: 700, size: 58 * base, gap: (r.role ? 2 : i ? 34 : 70) * base },
     ]),
@@ -211,11 +214,11 @@ export function creditsLayout(s: CreditsSpec, aspect: AspectId, measure: Measure
   return place(r, w, Math.round((r.height + 2 * h) / 2) * 2, h);
 }
 
-export const hasCredits = (s: CreditsSpec) => !!(s.series.trim() || s.next.trim() || s.ai || s.rows.some((r) => r.name.trim() || r.role.trim()));
+export const hasCredits = (s: CreditsSpec) => !!(s.series.trim() || s.next.trim() || s.ai || named(s.rows).length);
 
 /** Seconds to read the credits comfortably. */
 export function creditsSeconds(s: CreditsSpec): number {
-  const rows = s.rows.filter((r) => r.name.trim() || r.role.trim()).length;
+  const rows = named(s.rows).length;
   return s.roll ? Math.min(30, Math.round(6 + rows * 0.9)) : Math.min(12, Math.round(3 + rows * 0.6));
 }
 

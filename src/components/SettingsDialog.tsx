@@ -5,6 +5,7 @@ import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../lib/theme";
 import { useYoutube, youtube } from "../lib/youtube";
 import { THEMES } from "./Header";
+import { SocialSettings } from "./Social";
 import { Btn, Icon, Modal } from "./ui";
 
 function Appearance() {
@@ -137,6 +138,7 @@ export function SettingsDialog() {
     <Modal title="Settings" onClose={() => setUI({ settingsOpen: false })} wide>
       <Appearance />
       <YoutubeSettings />
+      <SocialSettings />
       <section className="settings-section">
         <h3>API</h3>
         <p className="hint">

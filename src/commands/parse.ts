@@ -1,6 +1,7 @@
 // Plain-English command parser. Rule based, runs offline, no API key.
 // Typed or dictated (LahLah Voice on Mac, Win+H on Windows) text comes in; a Command comes out.
 import type { AspectId, TransitionType } from "../lib/types";
+import { CreditRow, parseCredits } from "../lib/cards";
 
 export type Command =
   | { kind: "play" }
@@ -35,6 +36,10 @@ export type Command =
   | { kind: "rotate"; deg: number }
   | { kind: "auto-captions" }
   | { kind: "check" }
+  | { kind: "episodes"; do: "open" | "join" | "play" }
+  | { kind: "cover"; title?: string; episode?: string }
+  | { kind: "credits"; rows?: CreditRow[] }
+  | { kind: "publish" }
   | { kind: "background"; type: "blur" | "color" }
   | { kind: "help" };
 
@@ -204,6 +209,10 @@ export const EXAMPLES = [
   "export for YouTube in 4K",
   "save project",
   "check my video",
+  "join the episodes",
+  "add a cover 'The Last Cup' episode 2",
+  "add end credits 'Director: Mei Lin, Music: Lo-fi loop'",
+  "publish everywhere",
 ];
 
 function ok(command: Command, say: string): ParseResult {
@@ -249,7 +258,24 @@ export function parseCommand(raw: string): ParseResult {
 
   if (/^(run |open |do )?(a |the |my )?quality (check|control)$|^check( (my|the|this|over|on))?( video| movie| edit| episode| project| timeline| quality| it)?( for (problems|mistakes|errors))?$/.test(s)) return ok({ kind: "check" }, "Quality check");
 
+  // ----- a series: episodes, cover, end credits -----
+  // What is in quotes is read from the original text, so names keep their capitals.
+  const inQuotes = /["'](.+)["']/.exec(original)?.[1].trim();
+  if (/^(join|stitch|combine|merge)( up| together)?( all)?( the| my)? episodes( together| up| into (one|1)( video)?)?$/.test(s)) return ok({ kind: "episodes", do: "join" }, "Joining the episodes");
+  if (/^play( all)?( the| my)? (episodes|playlist)( in order)?$/.test(s)) return ok({ kind: "episodes", do: "play" }, "Playing the episodes");
+  if (/^((open|show|add|import)( the| my| an| some)? )?(episodes?|playlist)$/.test(s)) return ok({ kind: "episodes", do: "open" }, "Episodes");
+  if (/^(add|make|create|open|show|update|change)( a| the| my)? (cover|thumbnail)\b/.test(s)) {
+    const n = /\b(?:episode|ep) ?(\d{1,3})\b/.exec(s.replace(/["'].*["']/, " "));
+    return ok({ kind: "cover", ...(inQuotes ? { title: inQuotes } : {}), ...(n ? { episode: `Episode ${Number(n[1])}` } : {}) }, inQuotes ? `Cover: ${inQuotes}` : "Make a cover");
+  }
+  if (/^(add|make|create|open|show|update|change)( some| the| my| an?)? ((end|closing|show) )?credits?( roll)?\b/.test(s)) return ok({ kind: "credits", ...(inQuotes ? { rows: parseCredits(inQuotes) } : {}) }, "End credits");
+
   // ----- export -----
+  {
+    // Two or more networks, or "everywhere", go through the one-press route. It always waits for a click.
+    const nets = [/you ?tube|shorts/, /instagram|reels?/, /tik ?tok/].filter((re) => re.test(s)).length;
+    if (/^(publish|post|share|upload|export|send)\b/.test(s) && (nets > 1 || /\b(everywhere|all (the |my |3 )?(networks|platforms|channels|accounts))\b/.test(s))) return ok({ kind: "publish" }, "Check what goes where, then press Publish yourself");
+  }
   if (/^(export|render|publish|download)\b/.test(s)) {
     const quality = /\b4 ?k\b|2160/.test(s) ? "4k" : /\b720 ?p?\b/.test(s) ? "720p" : /\b1080 ?p?\b/.test(s) ? "1080p" : undefined;
     const now = /\b(now|right away|immediately|straight away)\b/i.test(original);
