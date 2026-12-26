@@ -3,7 +3,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { LahLahClient } from "./client";
 import { TOOLS } from "./tools";
 
-export const VERSION = "1.3.0";
+export const VERSION = "1.3.1";
 
 export function createServer(client = new LahLahClient()) {
   const server = new McpServer(

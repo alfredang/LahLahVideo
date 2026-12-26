@@ -94,16 +94,20 @@ export function AgentPanel() {
       setNote("LahLah Voice is not installed. Get it free, or press Fn twice for Apple Dictation.");
       return;
     }
+    const starting = voiceRef.current === "idle";
     try {
       await toggleVoice();
     } catch (e) {
       setNote(String((e as Error)?.message ?? e));
       return;
     }
-    // LahLah Voice answers with its state. Silence means it is closed or too old to know this app.
+    // Pressed to stop: going back to idle is the answer.
+    if (!starting) return;
+    // LahLah Voice is opened first when it is closed, then answers with its state. Silence now
+    // means it is too old to know this app, or it has no microphone or Accessibility permission.
     setTimeout(() => {
-      if (voiceRef.current === "idle") setNote("LahLah Voice did not answer. Open it (and update it if it is old), or click in the box and hold Fn to dictate.");
-    }, 1500);
+      if (voiceRef.current === "idle") setNote("LahLah Voice did not answer. Open LahLah Voice and check it has Microphone and Accessibility permission (update it if it is old), or click in the box and hold Fn to dictate.");
+    }, 2500);
   };
 
   const pickAccess = (a: Access): boolean => {

@@ -158,7 +158,7 @@ Click **AI assistant** on the left edge. A sidebar opens with a chat to **Codex*
 | **What it knows** | Each message carries the project name, length, canvas, playhead and selection, so "split here" and "make this louder" work. |
 | **Edit this video** (default) | The agent can use the editor tools and read files. Nothing else. |
 | **Full access** | The agent can also run commands and write files without asking. Needed to *create* a video: generate shots with your Higgsfield tools, write a `lahlah-edit.json`, render. Files go to `Movies/LahLah Video/AI`. You are asked before it is turned on. |
-| **Speaking** | Mac: the mic starts LahLah Voice hands-free; press it again (or Space) to stop and send. It needs a LahLah Voice build that lists LahLah Video as an agent app; with an older one, click in the box and hold Fn. Windows: click in the box and press Win + H. |
+| **Speaking** | Mac: the mic starts LahLah Voice hands-free; press it again (or Space) to stop and send. If LahLah Voice is closed, the mic opens it first (v1.3.1 and later). It needs a LahLah Voice build that lists LahLah Video as an agent app; with an older one, click in the box and hold Fn. Windows: click in the box and press Win + H. |
 
 The panel works in the installed app. Under `npm run dev` (browser) it only explains itself, and under `npm run desktop` the mic button is not answered because a development build has no bundle identifier for LahLah Voice to trust.
 

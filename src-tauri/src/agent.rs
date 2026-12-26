@@ -528,10 +528,15 @@ pub fn shutdown(state: &AgentState) {
 
 /// Starts or stops hands-free dictation in LahLah Voice. It types into the box in front, and
 /// answers with `voice://state` events: "listening", "working" or "idle".
-#[tauri::command]
+///
+/// LahLah Voice only hears the toggle while it is open, so a closed one is opened first (in the
+/// background, so this app stays in front, which LahLah Voice requires). Async: it may wait a few
+/// seconds for LahLah Voice to start, and must not hold the main thread.
+#[tauri::command(async)]
 pub fn voice_toggle() -> Result<(), String> {
     #[cfg(target_os = "macos")]
     {
+        voice::ensure_running()?;
         voice::toggle();
         Ok(())
     }
@@ -578,6 +583,41 @@ mod voice {
     fn cf_string(s: &str) -> Ref {
         let c = CString::new(s).unwrap_or_default();
         unsafe { CFStringCreateWithCString(std::ptr::null(), c.as_ptr(), UTF8) }
+    }
+
+    const BUNDLE_ID: &str = "com.tertiaryinfotech.novavoice.mac";
+
+    fn is_running() -> bool {
+        std::process::Command::new("/usr/bin/pgrep")
+            .args(["-x", "LahLah Voice"])
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    }
+
+    /// Opens LahLah Voice in the background when it is closed and waits until it is listening
+    /// for the toggle.
+    pub fn ensure_running() -> Result<(), String> {
+        if is_running() {
+            return Ok(());
+        }
+        let opened = std::process::Command::new("/usr/bin/open")
+            .args(["-g", "-b", BUNDLE_ID])
+            .status()
+            .map(|s| s.success())
+            .unwrap_or(false);
+        if !opened {
+            return Err("LahLah Voice could not be opened. Open it from Applications, then press the mic again.".into());
+        }
+        for _ in 0..40 {
+            if is_running() {
+                // The process is up before it has registered for the toggle.
+                std::thread::sleep(std::time::Duration::from_millis(1500));
+                return Ok(());
+            }
+            std::thread::sleep(std::time::Duration::from_millis(250));
+        }
+        Err("LahLah Voice did not start. Open it from Applications, then press the mic again.".into())
     }
 
     pub fn toggle() {
