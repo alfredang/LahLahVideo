@@ -696,3 +696,8 @@ body.dragging-row, body.dragging-row * { cursor: grabbing !important; user-selec
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* The update button at the top says which version is waiting. */
+.two-lines { display: grid; line-height: 1.15; text-align: left; }
+.two-lines small { font-size: 10px; font-weight: 500; opacity: 0.85; }
+.btn:has(.two-lines) { padding-block: 2px; }

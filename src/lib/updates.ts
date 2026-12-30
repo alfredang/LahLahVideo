@@ -26,9 +26,9 @@ export function updateText(s: UpdateInfo): string {
     case "unsupported": return s.error;
     case "checking": return "Checking for updates…";
     case "current": return "LahLah Video is up to date.";
-    case "available": return `Version ${s.version} is available.`;
+    case "available": return `New version ${s.version} is available.`;
     case "downloading": return `Downloading version ${s.version}: ${s.percent}%`;
-    case "ready": return `Version ${s.version} is ready.`;
+    case "ready": return `New version ${s.version} is available. Restart to update.`;
     case "error": return `The update could not be fetched: ${s.error}`;
   }
 }
