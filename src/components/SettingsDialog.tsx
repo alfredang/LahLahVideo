@@ -4,6 +4,7 @@ import { isDesktop, openExternal } from "../lib/platform";
 import { toast } from "../lib/toast";
 import { setTheme, useTheme } from "../lib/theme";
 import { useYoutube, youtube } from "../lib/youtube";
+import { updates, updateText, useUpdates } from "../lib/updates";
 import { THEMES } from "./Header";
 import { SocialSettings } from "./Social";
 import { Btn, Icon, Modal } from "./ui";
@@ -22,6 +23,35 @@ function Appearance() {
             </span>
           </button>
         ))}
+      </div>
+    </section>
+  );
+}
+
+function Updates() {
+  const info = useUpdates();
+  const text = updateText(info);
+  const run = (go: () => Promise<void>) => void go().catch((e) => toast(String((e as Error)?.message ?? e), "error"));
+  return (
+    <section className="settings-section">
+      <h3>Updates</h3>
+      <p>
+        <b>LahLah Video</b> version {info.current}
+      </p>
+      {info.status !== "unsupported" && (
+        <>
+          <label className="switch">
+            <input type="checkbox" checked={info.auto} onChange={(e) => run(() => updates.setAuto(e.target.checked))} />
+            <span>Update LahLah Video automatically</span>
+          </label>
+          <p className="hint">A newer version is downloaded in the background and installed when you quit, or at once with Restart to update.</p>
+        </>
+      )}
+      <div className="row">
+        {info.status === "ready" && <Btn kind="primary" label="Restart to update" onClick={() => run(updates.install)} />}
+        {info.status === "available" && <Btn kind="primary" label="Download and install" onClick={() => run(updates.download)} />}
+        {["none", "current", "error"].includes(info.status) && <Btn label="Check for updates" onClick={() => run(updates.check)} />}
+        {text && <span role="status">{text}</span>}
       </div>
     </section>
   );
@@ -137,6 +167,7 @@ export function SettingsDialog() {
   return (
     <Modal title="Settings" onClose={() => setUI({ settingsOpen: false })} wide>
       <Appearance />
+      <Updates />
       <YoutubeSettings />
       <SocialSettings />
       <section className="settings-section">

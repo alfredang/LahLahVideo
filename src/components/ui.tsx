@@ -322,11 +322,14 @@ export function Mark({ size = 28 }: { size?: number }) {
   );
 }
 
-export function Wordmark() {
+export function Wordmark({ version }: { version?: string }) {
   return (
-    <span className="brand" title="LahLah Video, from the makers of LahLah Voice">
+    <span className="brand" title={`LahLah Video ${version ?? ""}, from the makers of LahLah Voice`}>
       <Mark size={26} />
-      <span className="brand-name">LahLah Video</span>
+      <span className="brand-name">
+        LahLah Video
+        {version && <small>Version {version}</small>}
+      </span>
     </span>
   );
 }

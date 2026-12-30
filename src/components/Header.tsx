@@ -4,6 +4,7 @@ import { apply, setUI, useStore } from "../lib/store";
 import { modKey } from "../lib/platform";
 import { FILE_MENU } from "../lib/menu";
 import { setTheme, ThemePref, useTheme } from "../lib/theme";
+import { updates, useUpdates } from "../lib/updates";
 import { ASSET_GROUPS, groupOf } from "./LeftPanel";
 import { Btn, Icon, Wordmark } from "./ui";
 
@@ -102,9 +103,10 @@ export function Header() {
   const ui = useStore((s) => s.ui);
   const group = groupOf(ui.leftTab).id;
   const saved = ui.lastAutoSave;
+  const update = useUpdates();
   return (
     <header className="header">
-      <Wordmark />
+      <Wordmark version={update.current} />
       <FileMenu />
       <nav className="top-tabs" aria-label="Asset panels">
         {ASSET_GROUPS.map((g) => {
@@ -122,6 +124,7 @@ export function Header() {
         <Btn icon="save" tip={`Save project (${modKey}+S). ${saved ? `Auto-saved at ${new Date(saved).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}` : "LahLah keeps a copy as you work"}`} onClick={() => saveProject()} kind="ghost" className={ui.dirty ? "dirty" : ""} />
       </div>
       <div className="header-actions">
+        {update.status === "ready" && <Btn label="Restart to update" kind="primary" tip={`Version ${update.version} is ready. It is also installed when you quit.`} onClick={() => void updates.install()} />}
         <Btn icon="panelright" kind="ghost" active={!ui.compact} tip={ui.compact ? "Show the Inspector, Mixer and Check" : "Hide the Inspector, Mixer and Check"} onClick={() => setUI({ compact: !ui.compact })} className="panel-toggle" />
         <AppMenu />
         <Btn icon="export" label="Export" kind="cta" tip={`Download an MP4 or upload to YouTube, TikTok or Instagram (${modKey}+E)`} onClick={() => setUI({ exportOpen: true })} className="export-btn" />

@@ -2,12 +2,13 @@
 // plugins it needs (files, dialogs, the bundled FFmpeg sidecar, web downloads, opening links and
 // folders, lahlahvideo:// deep links), the local control API in control.rs and the AI panel's
 // Claude Code / Codex launcher in agent.rs, direct YouTube uploads in youtube.rs, and posting to
-// several networks at once through SocialPost in socialpost.rs.
+// several networks at once through SocialPost in socialpost.rs. updates.rs keeps the app up to date.
 
 mod agent;
 mod control;
 mod media;
 mod socialpost;
+mod updates;
 mod youtube;
 
 use tauri::Manager;
@@ -34,6 +35,7 @@ pub fn run() {
         .plugin(tauri_plugin_shell::init())
         .plugin(tauri_plugin_http::init())
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .invoke_handler(tauri::generate_handler![
             control::control_reply,
             control::api_info,
@@ -57,7 +59,12 @@ pub fn run() {
             socialpost::socialpost_profiles,
             socialpost::socialpost_publish,
             socialpost::socialpost_result,
-            socialpost::socialpost_cancel
+            socialpost::socialpost_cancel,
+            updates::update_state,
+            updates::update_check,
+            updates::update_download,
+            updates::update_install,
+            updates::update_set_auto
         ])
         .setup(|app| {
             // macOS registers the scheme from Info.plist; Windows and Linux register at runtime.
@@ -66,6 +73,7 @@ pub fn run() {
                 use tauri_plugin_deep_link::DeepLinkExt;
                 let _ = app.deep_link().register_all();
             }
+            updates::start(app.handle());
             let handle = control::start(app.handle());
             app.manage(handle);
             app.manage(agent::AgentState::default());
@@ -85,6 +93,7 @@ pub fn run() {
             if let Some(agents) = handle.try_state::<agent::AgentState>() {
                 agent::shutdown(&agents);
             }
+            updates::finish(handle);
         }
     });
 }

@@ -17,7 +17,9 @@ LAHLAH_FFMPEG=/path/to/ffmpeg npm test   # also renders a sample project for rea
 npm run build      # tsc + vite build
 ```
 
-CI (`.github/workflows/ci.yml`) typechecks, tests with a real static FFmpeg, builds the web bundle and parses the PowerShell installer. `release.yml` builds `.dmg` (aarch64 + x64) and NSIS `.exe` on `v*` tags (and test builds on `wip/**` branches) with tauri-action.
+CI (`.github/workflows/ci.yml`) typechecks, tests with a real static FFmpeg, builds the web bundle and parses the PowerShell installer. `release.yml` builds `.dmg` (aarch64 + x64) and NSIS `.exe` on `v*` tags, and builds without releasing on `wip/**` and `release-test/**` branches. The `gh` token has no `workflow` scope: push workflow changes over SSH.
+
+**Updates** (`src-tauri/src/updates.rs`, the same file as in LahLah Drama; `src/lib/updates.ts`): the app reads `releases/latest/download/latest.json`, keeps the signed package in its cache folder and installs it on quit or with Restart to update. So every release marked latest must carry all files, which the release job does in one step. The version is in `package.json`, `src-tauri/tauri.conf.json`, `src-tauri/Cargo.toml` and `mcp/`. `scripts/test-update.mjs` proves an update for real (its first lines say how); `LAHLAH_UPDATE_NOW=1` acts like pressing the button. The signing key is a GitHub secret (`TAURI_SIGNING_PRIVATE_KEY`) and is kept outside this repository, in `~/.config/tertiary/updates/` on the release Mac (one key for the Mac apps, one for LahLah Video and LahLah Drama). Never commit or print them. Without the key, installed apps refuse every later update, so keep a backup.
 
 ## Layout
 

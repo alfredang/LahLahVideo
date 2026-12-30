@@ -26,7 +26,7 @@ export const FILE_MENU: (MenuEntry | "-")[] = [
   { id: "export", label: "Export video…", hint: "Ctrl/Cmd+E", run: () => setUI({ exportOpen: true }) },
   { id: "capcut", label: "Open in CapCut instead…", run: openClaudePanel },
   "-",
-  { id: "settings", label: "Settings and API key…", run: () => setUI({ settingsOpen: true }) },
+  { id: "settings", label: "Settings, updates and API key…", run: () => setUI({ settingsOpen: true }) },
 ];
 
 /** Native menu bar. Accelerators are left to the in-app keyboard handler so nothing fires twice. */
