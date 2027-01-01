@@ -2,6 +2,10 @@
 
 The iPhone and iPad app has its own: [ios/CHANGELOG.md](ios/CHANGELOG.md).
 
+## [1.4.1] 2027-01-01
+
+- The version is now at the bottom left of the window, the same place as in every LahLah app. It was beside the name at the top.
+
 ## [1.4.0] 2026-12-31
 
 - LahLah Video keeps itself up to date. It looks for a new version when it starts and every few hours, downloads it, and puts it in place when you quit, or straight away with **Restart to update**. It never closes while you work.

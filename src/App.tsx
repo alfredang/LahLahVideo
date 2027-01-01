@@ -27,6 +27,7 @@ import { startThumbWatcher } from "./lib/thumbs";
 import { startMissingWatcher } from "./lib/missing";
 import { EpisodePlayer } from "./components/Series";
 import { Icon } from "./components/ui";
+import { useUpdates } from "./lib/updates";
 import { addEpisodeFiles, addEpisodePaths } from "./series";
 
 /** lahlahvideo://command?text=...  or  lahlahvideo://open?file=... */
@@ -211,7 +212,7 @@ function Splitter() {
   const ref = useRef<HTMLDivElement>(null);
   const KEY = "lahlah.timelineHeight";
   const apply = (px: number) => {
-    const max = Math.max(200, window.innerHeight - 340);
+    const max = Math.max(200, window.innerHeight - 360);
     const h = Math.round(clamp(px, 180, max));
     ref.current?.parentElement?.style.setProperty("--timeline-h", `${h}px`);
     return h;
@@ -223,7 +224,7 @@ function Splitter() {
   const start = (e: React.PointerEvent) => {
     e.preventDefault();
     let h = 0;
-    const move = (ev: PointerEvent) => (h = apply(window.innerHeight - ev.clientY - 8));
+    const move = (ev: PointerEvent) => (h = apply((ref.current?.parentElement?.getBoundingClientRect().bottom ?? window.innerHeight) - ev.clientY - 4));
     const up = () => {
       window.removeEventListener("pointermove", move);
       window.removeEventListener("pointerup", up);
@@ -318,6 +319,7 @@ export default function App() {
   const over = useFileDrop();
   const ui = useStore((s) => s.ui);
   const toasts = useToasts();
+  const { current } = useUpdates();
   return (
     <div className="app">
       <Header />
@@ -340,6 +342,8 @@ export default function App() {
           <Timeline />
         </div>
       </div>
+      {/* The version is always at the bottom left, as in every LahLah app. */}
+      <footer className="version-bar">{current && `Version ${current}`}</footer>
       {over && (
         <div className="drop-overlay">
           <div>

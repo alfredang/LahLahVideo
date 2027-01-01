@@ -106,7 +106,7 @@ export function Header() {
   const update = useUpdates();
   return (
     <header className="header">
-      <Wordmark version={update.current} />
+      <Wordmark />
       <FileMenu />
       <nav className="top-tabs" aria-label="Asset panels">
         {ASSET_GROUPS.map((g) => {
